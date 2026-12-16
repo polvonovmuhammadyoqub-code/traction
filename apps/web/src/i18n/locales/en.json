@@ -1,0 +1,100 @@
+{
+  "app": {
+    "name": "NEXORA OS",
+    "slogan": "Your life. Your goals. One intelligent system."
+  },
+  "nav": {
+    "sections": {
+      "workspace": "WORKSPACE",
+      "management": "MANAGEMENT",
+      "knowledge": "KNOWLEDGE",
+      "system": "SYSTEM"
+    },
+    "overview": "Overview",
+    "assistant": "AI Assistant",
+    "tasks": "Tasks",
+    "calendar": "Calendar",
+    "traction": "Traction",
+    "finance": "Finance",
+    "startups": "Startups",
+    "crm": "CRM",
+    "education": "Education",
+    "opportunities": "Opportunities",
+    "notes": "Notes",
+    "documents": "Documents",
+    "memory": "Memory",
+    "analytics": "Analytics",
+    "automations": "Automations",
+    "integrations": "Integrations",
+    "settings": "Settings"
+  },
+  "mobileNav": {
+    "home": "Home",
+    "plan": "Plan",
+    "ai": "Nexora AI",
+    "finance": "Finance",
+    "menu": "Menu"
+  },
+  "topbar": {
+    "searchPlaceholder": "Search or run a command...",
+    "quickCreate": "Quick create",
+    "notifications": "Notifications",
+    "noNotifications": "No new notifications",
+    "online": "Connected",
+    "offline": "Offline",
+    "demoMode": "Demo mode"
+  },
+  "greetings": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening"
+  },
+  "dashboard": {
+    "commandPlaceholder": "Nexora, what should I focus on today?",
+    "metrics": {
+      "balance": "Current balance",
+      "income": "Monthly income",
+      "expenses": "Monthly expenses",
+      "tasks": "Task completion",
+      "goals": "Active goals",
+      "deadlines": "Upcoming deadlines"
+    },
+    "widgets": {
+      "todaySchedule": "Today's schedule",
+      "priorityTasks": "Priority tasks",
+      "financialOverview": "Financial overview",
+      "goalProgress": "Goal progress",
+      "activeStartups": "Active startups",
+      "aiBriefing": "AI daily briefing"
+    }
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "confirm": "Confirm",
+    "close": "Close",
+    "search": "Search",
+    "filter": "Filter",
+    "loading": "Loading...",
+    "empty": "No data found",
+    "error": "Something went wrong",
+    "retry": "Retry",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip",
+    "finish": "Finish"
+  },
+  "auth": {
+    "login": "Sign in",
+    "register": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "name": "Name",
+    "logout": "Sign out",
+    "demoLogin": "Explore in Demo Mode",
+    "welcomeBack": "Welcome to NEXORA OS"
+  }
+}

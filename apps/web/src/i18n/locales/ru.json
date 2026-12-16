@@ -1,0 +1,100 @@
+{
+  "app": {
+    "name": "NEXORA OS",
+    "slogan": "Ваша жизнь. Ваши цели. Одна умная система."
+  },
+  "nav": {
+    "sections": {
+      "workspace": "РАБОЧЕЕ ПРОСТРАНСТВО",
+      "management": "УПРАВЛЕНИЕ",
+      "knowledge": "ЗНАНИЯ",
+      "system": "СИСТЕМА"
+    },
+    "overview": "Обзор",
+    "assistant": "AI Ассистент",
+    "tasks": "Задачи",
+    "calendar": "Календарь",
+    "traction": "Traction",
+    "finance": "Финансы",
+    "startups": "Стартапы",
+    "crm": "CRM",
+    "education": "Образование",
+    "opportunities": "Возможности",
+    "notes": "Заметки",
+    "documents": "Документы",
+    "memory": "Память",
+    "analytics": "Аналитика",
+    "automations": "Автоматизации",
+    "integrations": "Интеграции",
+    "settings": "Настройки"
+  },
+  "mobileNav": {
+    "home": "Главная",
+    "plan": "План",
+    "ai": "Nexora AI",
+    "finance": "Финансы",
+    "menu": "Меню"
+  },
+  "topbar": {
+    "searchPlaceholder": "Поиск или команда...",
+    "quickCreate": "Быстрое создание",
+    "notifications": "Уведомления",
+    "noNotifications": "Нет новых уведомлений",
+    "online": "Подключено",
+    "offline": "Офлайн",
+    "demoMode": "Демо-режим"
+  },
+  "greetings": {
+    "morning": "Доброе утро",
+    "afternoon": "Добрый день",
+    "evening": "Добрый вечер"
+  },
+  "dashboard": {
+    "commandPlaceholder": "Nexora, что мне нужно сделать сегодня?",
+    "metrics": {
+      "balance": "Текущий баланс",
+      "income": "Доход за месяц",
+      "expenses": "Расход за месяц",
+      "tasks": "Выполнение задач",
+      "goals": "Активные цели",
+      "deadlines": "Ближайшие дедлайны"
+    },
+    "widgets": {
+      "todaySchedule": "Расписание на сегодня",
+      "priorityTasks": "Приоритетные задачи",
+      "financialOverview": "Финансовый обзор",
+      "goalProgress": "Прогресс целей",
+      "activeStartups": "Активные стартапы",
+      "aiBriefing": "AI сводка дня"
+    }
+  },
+  "common": {
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "delete": "Удалить",
+    "edit": "Изменить",
+    "create": "Создать",
+    "confirm": "Подтвердить",
+    "close": "Закрыть",
+    "search": "Поиск",
+    "filter": "Фильтр",
+    "loading": "Загрузка...",
+    "empty": "Данные не найдены",
+    "error": "Произошла ошибка",
+    "retry": "Повторить",
+    "back": "Назад",
+    "next": "Далее",
+    "skip": "Пропустить",
+    "finish": "Завершить"
+  },
+  "auth": {
+    "login": "Войти",
+    "register": "Регистрация",
+    "email": "Эл. почта",
+    "password": "Пароль",
+    "name": "Имя",
+    "logout": "Выйти",
+    "demoLogin": "Открыть демо-режим",
+    "welcomeBack": "Добро пожаловать в NEXORA OS"
+  }
+}
