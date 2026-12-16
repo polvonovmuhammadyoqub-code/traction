@@ -1,0 +1,200 @@
+﻿import { z } from "zod";
+export const id = z.uuid(),
+  date = z.iso.date(),
+  instant = z.iso.datetime(),
+  period = z.enum(["day", "week", "month", "year"]),
+  currency = z.enum(["UZS", "USD"]);
+export const safe = z
+  .string()
+  .trim()
+  .min(1)
+  .max(4000)
+  .refine(
+    (s) =>
+      !/(?:\d[ -]?){13,}|\b(?:pin|cvv|cvc|password|passcode|parol|пароль|пин)\b/i.test(
+        s,
+      ),
+  );
+const title = safe.pipe(z.string().max(160)),
+  body = safe.optional(),
+  projectId = id.optional(),
+  subjectId = id.optional();
+const money = {
+  amount: z
+    .string()
+    .regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,2})?$/)
+    .refine((v) => Number(v) > 0),
+  currency,
+};
+const progress = z.int().min(0).max(100).default(0);
+const base = { title, body },
+  tracked = { ...base, progress, projectId, deadline: date.optional() };
+const recurring = { next: instant, repeat: period },
+  tx = { title, ...money, accountId: id, categoryId: id.optional(), projectId };
+const slot = {
+  ...base,
+  start: instant,
+  end: instant,
+  projectId,
+  subjectId,
+  reminder: instant.optional(),
+  repeat: period.optional(),
+};
+const task = {
+  ...base,
+  projectId,
+  subjectId,
+  parentId: id.optional(),
+  goalId: id.optional(),
+  priority: z.enum(["low", "normal", "high"]).default("normal"),
+  done: z.boolean().default(false),
+  deadline: instant.optional(),
+  reminder: instant.optional(),
+  repeat: period.optional(),
+  start: instant.optional(),
+  end: instant.optional(),
+};
+const goal = {
+  ...tracked,
+  period,
+  dependencies: z.array(id).max(50).default([]),
+};
+const obj = z.strictObject;
+export const schemas = {
+  accounts: obj({ title, currency, type: z.enum(["wallet", "bank", "cash"]) }),
+  categories: obj({ title }),
+  transactions: obj({ ...tx, type: z.enum(["income", "expense"]), date }),
+  expenses: obj({ ...tx, ...recurring }),
+  subscriptions: obj({ ...tx, ...recurring }),
+  budgets: obj({
+    title,
+    ...money,
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[012])$/),
+    categoryId: id.optional(),
+    projectId,
+  }),
+  savings: obj({
+    ...base,
+    ...money,
+    saved: z.string().regex(/^\d{1,15}(\.\d{1,2})?$/),
+    deadline: date.optional(),
+  }),
+  goals: obj(goal),
+  milestones: obj({
+    ...tracked,
+    goalId: id.optional(),
+    roadmapId: id.optional(),
+  }),
+  tasks: obj(task),
+  events: obj(slot),
+  reviews: obj({ ...base, date, period: z.enum(["day", "week"]) }),
+  projects: obj(base),
+  roadmaps: obj({ ...tracked, projectId: id }),
+  customers: obj({
+    ...base,
+    projectId: id,
+    stage: title,
+    email: safe.pipe(z.email()).optional(),
+  }),
+  meetings: obj({ ...slot, projectId: id, customerId: id.optional() }),
+  permissions: obj({ projectId: id, integration: title, allowed: z.boolean() }),
+  subjects: obj(base),
+  homework: obj({ ...task, subjectId: id }),
+  exams: obj({ ...slot, subjectId: id }),
+  courses: obj({ ...tracked, subjectId }),
+  competitions: obj(slot),
+  study: obj({ ...slot, subjectId: id }),
+  learning: obj({ ...tracked, subjectId }),
+  preferences: obj({ title, value: safe }),
+  notes: obj(base),
+  ideas: obj(base),
+  journal: obj({ ...base, date }),
+  jobs: obj({
+    title,
+    ...recurring,
+    type: z.enum(["morning", "evening", "weekly", "monthly", "deadline"]),
+  }),
+};
+export type Kind = keyof typeof schemas;
+export type Input<K extends Kind> = z.input<(typeof schemas)[K]>;
+export type Item<K extends Kind> = {
+  id: string;
+  kind: K;
+  data: z.output<(typeof schemas)[K]>;
+  createdAt: string;
+  updatedAt: string;
+};
+export type Result<T> =
+  { data: T } | { error: { code: string; message: string } };
+export const profile = obj({
+  name: title,
+  language: z.enum(["uz", "ru", "en"]).default("uz"),
+  currency: currency.default("UZS"),
+  timezone: z
+    .string()
+    .max(64)
+    .refine((v) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: v });
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .default("Asia/Tashkent"),
+});
+export const login = obj({
+  email: z
+    .email()
+    .max(254)
+    .refine((v) => !/[0-9]{13,}/.test(v))
+    .toLowerCase(),
+  password: z
+    .string()
+    .min(12)
+    .max(72)
+    .refine((v) => new TextEncoder().encode(v).length <= 72),
+});
+export const register = login.extend({ name: title });
+export const refresh = obj({
+  refreshToken: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export const message = obj({ text: safe });
+export const kinds = Object.keys(schemas) as Kind[];
+export const readable = [...kinds, "notifications", "chat"];
+export type Tokens = {
+  sessionId: string;
+  accessToken: string;
+  refreshToken: string;
+};
+export type Profile = z.output<typeof profile> & { id: string; email: string };
+export type Report = {
+  start: string;
+  end: string;
+  totals: Array<{
+    currency: z.infer<typeof currency>;
+    income: string;
+    expense: string;
+    net: string;
+  }>;
+  balances: Array<{ accountId: string; currency: string; balance: string }>;
+  budgets: Array<{
+    budgetId: string;
+    currency: string;
+    spent: string;
+    remaining: string;
+  }>;
+  metrics: {
+    customers: number;
+    tasks: number;
+    completed: number;
+    goals: number;
+    averageProgress: number;
+  };
+};
+export type Schedule = {
+  slots: Array<{ id: string; start: number; end: number }>;
+  conflicts: [string, string][];
+  free: Array<{ start: string; end: string }>;
+  availableMinutes: number;
+};

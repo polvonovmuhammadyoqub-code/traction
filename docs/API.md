@@ -1,0 +1,56 @@
+# API reference
+
+All paths below are relative to /api/v1. Explore /docs/ or download /openapi.json. The checked-in [OpenAPI 3.1 file](openapi.yaml) uses JSON syntax, valid YAML. Run npm run spec after contract changes.
+
+Success responses wrap values in {"data":...}. CSV and OpenAPI downloads return raw content. Errors use {"error":{"code":"HTTP_400","message":"Invalid title"}}. Expect 400 for validation, 401 for authentication, 403 for closed registration, 404 for absent resources, 409 for conflicts, 422 for broken relationships and 429 for rate limits.
+
+|Method and path|Purpose|
+|---|---|
+|GET /health, /ready|Process and database probes|
+|POST /auth/register, /auth/login|Email and password, plus name for signup. Return both tokens and sessionId.|
+|POST /auth/refresh|Send refreshToken once to rotate both tokens|
+|GET /sessions, DELETE /sessions/{id}|List active sessions or revoke a family|
+|GET, PUT /me|Read profile or replace name, language, timezone and currency|
+|GET /export, DELETE /me|Download profile, records and activity or erase all user data with {"confirm":"DELETE"}|
+|GET /activity|Audit and goal progress history, optional target UUID, page and limit|
+|GET /reports|Optional date, period and projectId. Period accepts day, week, month or year.|
+|GET /schedule|Optional date. Returns occupied slots, conflicting ID pairs, free intervals and free minutes.|
+|GET /transactions.csv, POST /import|Download ledger or send {"csv":"..."} for atomic import|
+|POST /agent, /agent/{id}/confirm|Parse a command or execute a stored proposal|
+
+## Collections
+
+GET and POST /records/{kind} list and create. GET, PUT and DELETE /records/{kind}/{id} read, fully replace and delete. Send the inner payload directly. The response includes id, kind, data, createdAt and updatedAt. Chat and notifications allow read and delete only.
+
+|Area|Kinds|
+|---|---|
+|Finance|accounts, categories, transactions, expenses (recurring), subscriptions, budgets, savings|
+|Traction|goals, milestones and tasks with goalId or parentId|
+|Planner|tasks, events, reviews|
+|Startup|projects, roadmaps, customers, meetings, permissions, milestones and project-linked transactions|
+|Education|subjects, homework, exams, courses, competitions, study, learning|
+|Memory|preferences, notes, ideas, journal|
+|Automation and agent|jobs, notifications, chat|
+
+Lists accept page starting at 1, limit from 1 to 100 (default 25), q for case-insensitive JSON search, projectId, accountId, categoryId and inclusive from/to filters on the date field. Results are newest first.
+
+CSV requires the exact header below. Leave optional references empty. Import supports 1 to 500 rows and 200000 characters per request. Reimporting adds new entries.
+
+    title,amount,currency,accountId,categoryId,projectId,type,date
+
+Reports default to the current local month. Weeks begin Monday. Income, expense and net cover the requested period. Balances include entries through its end. Budgets use the selected calendar month. Customer, task and progress metrics reflect current state across all dates. Project filtering restricts the ledger and metrics to that project.
+
+Create jobs with title, next (UTC timestamp), repeat (day, week, month or year) and type (morning, evening, weekly, monthly or deadline). Reports describe the period containing the scheduled occurrence. Read results in notifications.
+
+## Local commands
+
+POST /agent with a text field containing one of these forms. Replace placeholders with actual values.
+
+    task Review notes
+    goal week Read two chapters
+    progress <goalUUID> 50
+    income 250000 UZS <accountUUID> Demo income
+    expense 5.25 USD <accountUUID> Lunch
+    report month
+
+The stored chat record contains the parsed action or report. Confirm using the chat ID. A second confirmation returns 409. Delete the unconfirmed chat entry to discard it.

@@ -1,0 +1,7 @@
+**
+!apps/**
+!packages/**
+!docs/openapi.yaml
+!prisma/**
+!package*.json
+!tsconfig.json

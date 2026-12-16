@@ -1,0 +1,212 @@
+import { it, expect, beforeAll, afterAll } from "vitest";
+import { randomUUID } from "node:crypto";
+import request from "supertest";
+import { app } from "./app";
+import { db } from "./domain";
+import { tick } from "./automation";
+const base = "/api/v1/",
+  api = request(app);
+const email = randomUUID() + "@example.invalid",
+  password = randomUUID();
+let bearer: string, token: string;
+const post = (path: string, body: object) =>
+  api
+    .post(base + path)
+    .set("Authorization", bearer)
+    .send(body);
+const get = (path: string) => api.get(base + path).set("Authorization", bearer);
+beforeAll(async () => {
+  if (process.env.TEST_DATABASE !== "true" || (await db.user.count()))
+    throw Error("Set TEST_DATABASE=true with an empty test database");
+  const r = await api
+    .post(base + "auth/register")
+    .send({ email, password, name: "Test" })
+    .expect(201);
+  bearer = "Bearer " + r.body.data.accessToken;
+  token = r.body.data.refreshToken;
+});
+afterAll(async () => {
+  await db.user.deleteMany({ where: { email } });
+  await db.$disconnect();
+});
+it("protects profile, closes signup and supports login", async () => {
+  await api.get(base + "me").expect(401);
+  await post("auth/register", { email, password, name: "Second" }).expect(403);
+  await post("auth/login", { email, password }).expect(200);
+  expect((await get("me")).body.data.passwordHash).toBeUndefined();
+});
+it("scopes records to owner", async () => {
+  const other = await db.user.create({
+    data: {
+      name: "Other",
+      email: randomUUID() + "@example.invalid",
+      passwordHash: "disabled",
+    },
+  });
+  try {
+    const note = await db.recordItem.create({
+      data: { kind: "notes", userId: other.id, data: { title: "Other" } },
+    });
+    await get("records/notes/" + note.id).expect(404);
+    expect((await get("records/notes")).body.data).toEqual([]);
+  } finally {
+    await db.user.delete({ where: { id: other.id } });
+  }
+});
+it("reports exact amounts, filters and rolls back invalid CSV", async () => {
+  const accountId = (
+    await post("records/accounts", {
+      title: "Demo",
+      currency: "USD",
+      type: "cash",
+    }).expect(200)
+  ).body.data.id;
+  const tx = {
+    accountId,
+    title: "Lunch",
+    type: "expense",
+    amount: "1.23",
+    currency: "USD",
+    date: "2025-01-01",
+  };
+  await post("records/transactions", tx).expect(200);
+  await post("records/transactions", { ...tx, currency: "UZS" }).expect(422);
+  const csv = (await get("transactions.csv")).text;
+  await post("import", {
+    csv: csv + "bad,0,USD," + accountId + ",,,expense,2025-01-01\n",
+  }).expect(400);
+  await post("import", { csv }).expect(200);
+  expect(
+    (await get("records/transactions?from=2025-01-01&q=lunch")).body.data
+      .length,
+  ).toBe(2);
+  await post("records/budgets", {
+    title: "Budget",
+    month: "2025-01",
+    currency: "USD",
+    amount: "5",
+  }).expect(200);
+  const report = (await get("reports?date=2025-01-01")).body.data;
+  expect(report.totals[1].net).toBe("-2.46");
+  expect(report.balances[0].balance).toBe("-2.46");
+  expect(report.budgets[0].remaining).toBe("2.54");
+});
+it("confirms once and rejects dependency cycles", async () => {
+  const chat = (await post("agent", { text: "goal week Study" })).body.data;
+  expect((await get("records/goals")).body.data).toHaveLength(0);
+  const path = "agent/" + chat.id + "/confirm";
+  const goal = (await post(path, {}).expect(200)).body.data;
+  await post(path, {}).expect(409);
+  await api
+    .put(base + "records/goals/" + goal.id)
+    .set("Authorization", bearer)
+    .send({ ...goal.data, dependencies: [goal.id] })
+    .expect(409);
+});
+it("merges overlaps and processes one reminder once", async () => {
+  const start = "2025-02-01T04:00:00Z",
+    end = "2025-02-01T05:00:00Z";
+  await post("records/events", {
+    title: "A",
+    start,
+    end,
+    reminder: start,
+    repeat: "week",
+  }).expect(200);
+  await post("records/tasks", { title: "B", start, end }).expect(200);
+  const s = (await get("schedule?date=2025-02-01")).body.data;
+  expect(s.availableMinutes).toBe(1380);
+  expect(s.conflicts).toHaveLength(1);
+  await tick(new Date(start));
+  await tick(new Date(start));
+  await tick(new Date(end));
+  expect((await get("records/notifications")).body.data).toHaveLength(1);
+});
+it("revokes a rotated family on replay", async () => {
+  const r = await post("auth/refresh", { refreshToken: token }).expect(200);
+  await get("me").expect(401);
+  bearer = "Bearer " + r.body.data.accessToken;
+  await get("me").expect(200);
+  await post("auth/refresh", { refreshToken: token }).expect(401);
+  await get("me").expect(401);
+});
+
+it("processes subscriptions and scheduled reports without duplicate charges", async () => {
+  const login = await api
+    .post(base + "auth/login")
+    .send({ email, password })
+    .expect(200);
+  bearer = "Bearer " + login.body.data.accessToken;
+  const accountId = (await get("records/accounts")).body.data[0].id;
+  const recurring = {
+    title: "Demo",
+    next: "2025-01-02T10:00:00Z",
+    repeat: "month",
+  };
+  await post("records/subscriptions", {
+    ...recurring,
+    accountId,
+    amount: "2",
+    currency: "USD",
+  }).expect(200);
+  await post("records/jobs", { ...recurring, type: "monthly" }).expect(200);
+  await Promise.all([
+    tick(new Date(recurring.next)),
+    tick(new Date(recurring.next)),
+  ]);
+  const list = (await get("records/transactions?from=2025-01-02")).body.data;
+  expect(list).toHaveLength(1);
+  expect(
+    (await get("records/notifications")).body.data.some(
+      (n: { data: { result: { totals?: unknown } } }) => n.data.result.totals,
+    ),
+  ).toBe(true);
+  await api
+    .delete(base + "records/accounts/" + accountId)
+    .set("Authorization", bearer)
+    .expect(409);
+});
+it("links projects and education and restricts deletion", async () => {
+  const projectId = (
+    await post("records/projects", { title: "Demo" }).expect(200)
+  ).body.data.id;
+  await post("records/customers", {
+    title: "Sample",
+    stage: "lead",
+    projectId,
+  }).expect(200);
+  expect(
+    (await get("reports?projectId=" + projectId)).body.data.metrics.customers,
+  ).toBe(1);
+  const subjectId = (
+    await post("records/subjects", { title: "Math" }).expect(200)
+  ).body.data.id;
+  await post("records/homework", { title: "Exercise", subjectId }).expect(200);
+  await api
+    .delete(base + "records/subjects/" + subjectId)
+    .set("Authorization", bearer)
+    .expect(409);
+});
+it("exports records and cascades confirmed account deletion", async () => {
+  await post("records/journal", {
+    title: "Example",
+    date: "2025-02-01",
+  }).expect(200);
+  const out = (await get("export")).body.data;
+  expect(out.records.length).toBeGreaterThan(0);
+  expect(out.profile.passwordHash).toBeUndefined();
+  await api
+    .delete(base + "me")
+    .set("Authorization", bearer)
+    .send({})
+    .expect(400);
+  await api
+    .delete(base + "me")
+    .set("Authorization", bearer)
+    .send({ confirm: "DELETE" })
+    .expect(200);
+  expect(await db.recordItem.count({ where: { userId: out.profile.id } })).toBe(
+    0,
+  );
+  await get("me").expect(401);
+});
