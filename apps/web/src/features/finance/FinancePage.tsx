@@ -1,3 +1,7 @@
+import { Pencil } from "lucide-react";
+import { Records, Tabs } from "../records/Records";
+import { Editor } from "../records/Editor";
+import type { Collection } from "../records/definitions";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -54,6 +58,8 @@ export function FinancePage() {
       .filter(Boolean)
       .join(" • "),
   }));
+  const [editing, edit] = useState<string>();
+  const [section, select] = useState<Collection>("transactions");
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<"all" | "income" | "expense">(
     "all",
@@ -83,6 +89,7 @@ export function FinancePage() {
     );
   if (!accounts.data || !categories.data || !ledger.data || !report.data)
     return <p>Yuklanmoqda…</p>;
+  const selected = ledger.data.find((row) => row.id === editing);
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     const account = accounts.data?.find((a) => a.id === accountId);
@@ -128,8 +135,13 @@ export function FinancePage() {
             Shaxsiy hisoblar, daromad va xarajatlar nazorati
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={toggleHideBalances}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            aria-label="Balansni yashirish"
+            variant="secondary"
+            size="sm"
+            onClick={toggleHideBalances}
+          >
             {hideBalances ? (
               <EyeOff className="h-4 w-4" />
             ) : (
@@ -157,6 +169,26 @@ export function FinancePage() {
         </div>
       </div>
 
+      <Tabs
+        kinds={[
+          "transactions",
+          "categories",
+          "budgets",
+          "savings",
+          "expenses",
+          "subscriptions",
+        ]}
+        active={section}
+        select={select}
+      />
+      {section !== "transactions" && <Records key={section} kind={section} />}
+      {selected && (
+        <Editor
+          row={selected}
+          kind="transactions"
+          close={() => edit(undefined)}
+        />
+      )}
       {/* Accounts */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Modal
@@ -272,7 +304,7 @@ export function FinancePage() {
           {filtered.map((tx) => (
             <div
               key={tx.id}
-              className="flex items-center justify-between gap-3 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 py-3"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
@@ -303,6 +335,13 @@ export function FinancePage() {
                   {tx.type === "income" ? "+" : "-"}
                   {formatMoney(tx.amount, tx.currency, hideBalances)}
                 </Badge>
+                <button
+                  type="button"
+                  aria-label={t("common.edit")}
+                  onClick={() => edit(tx.id)}
+                >
+                  <Pencil size={15} />
+                </button>
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(tx)}

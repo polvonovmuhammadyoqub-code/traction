@@ -1,3 +1,5 @@
+import { DateTime } from "luxon";
+import { dayLabel } from "@/lib/time";
 import { useLive, useCollection } from "@/hooks/useLive";
 import { reportsApi } from "@/services/api";
 import { useState } from "react";
@@ -47,13 +49,9 @@ export function DashboardPage() {
   const { hideBalances, toggleHideBalances } = useUIStore();
   const [command, setCommand] = useState("");
 
-  const greetingKey = getGreetingKey();
-  const now = new Date();
-  const formattedDate = new Intl.DateTimeFormat("uz-UZ", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(now);
+  const now = DateTime.now().setZone(user?.timezone ?? "Asia/Tashkent");
+  const greetingKey = getGreetingKey(now.hour);
+  const formattedDate = dayLabel(now, user?.language ?? "uz");
 
   const handleCommandSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +104,7 @@ export function DashboardPage() {
         </div>
       </form>
 
-      {isDemoMode ? (
+      {import.meta.env.DEV && isDemoMode ? (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Card>

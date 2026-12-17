@@ -61,6 +61,7 @@ export type Data = Partial<
 > & {
   repeat?: "day" | "week" | "month" | "year";
   dependencies?: string[];
+  enabled?: boolean;
   done?: boolean;
   progress?: number;
 };
@@ -89,6 +90,7 @@ export function deletable(all: RecordItem[], id: string) {
   );
 }
 export function due(d: Data) {
+  if (d.enabled === false) return null;
   const dates = [
     d.next,
     d.reminder,
@@ -273,7 +275,15 @@ export function schedule(all: RecordItem[], day: DateTime) {
         }
       }
       return +end > from && +start < to
-        ? [{ id: r.id, start: Math.max(from, +start), end: Math.min(to, +end) }]
+        ? [
+            {
+              id: r.id,
+              title: d.title,
+              kind: r.kind,
+              start: Math.max(from, +start),
+              end: Math.min(to, +end),
+            },
+          ]
         : [];
     })
     .sort((a, b) => a.start - b.start);

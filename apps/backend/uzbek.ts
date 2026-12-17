@@ -22,6 +22,7 @@ const categories = new Map([
 
 export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
   const clean = text
+    .replace(/^(?:hey )?(?:nexora|polvonovvs)(?: agent)?[,! ]+ */i, "")
     .trim()
     .replace(/\s+/g, " ")
     .replace(/[.!?]+$/, "");
@@ -65,6 +66,58 @@ export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
         : "Hali loyiha kiritilmagan.",
     };
   }
+  if (
+    /^(?:maqsadlarim|maqsadlarimni ko'rsat|ochiq vazifalar(?:im)?|vazifalarim|mijozlarim)$/.test(
+      command,
+    )
+  ) {
+    const kind = command.startsWith("maqsad")
+      ? "goals"
+      : command.startsWith("mijoz")
+        ? "customers"
+        : "tasks";
+    const items = records.filter((r) => r.kind === kind && !data(r).done);
+    const summary = items
+      .slice(0, 5)
+      .map(
+        (r) =>
+          data(r).title +
+          (kind === "goals" ? " " + data(r).progress + "%" : ""),
+      );
+    return {
+      reply: items.length
+        ? items.length + " ta. " + summary.join(". ")
+        : "Hozircha yozuv yo‘q.",
+    };
+  }
+  if (command.startsWith("xotira: ")) {
+    const key = command.slice(8).trim();
+    const matches = records.filter(
+      (r) =>
+        r.kind === "preferences" &&
+        schemas.preferences.parse(r.data).approved &&
+        data(r)
+          .title?.toLowerCase()
+          .replace(/[ʻʼ’‘]/g, "'") === key,
+    );
+    // Keep just a reference. The client checks approval again before displaying it.
+    return matches.length === 1
+      ? { memoryId: matches[0].id, reply: "Xotiradagi qayd" }
+      : {
+          help: "Xotirada aynan shu nomli bitta tasdiqlangan qayd bo‘lishi kerak.",
+        };
+  }
+  const goal = /^(kunlik|haftalik|oylik|yillik) maqsad:?(?: )(.+)$/i.exec(
+    clean,
+  );
+  if (goal)
+    return {
+      kind: "goals",
+      input: schemas.goals.parse({
+        title: goal[2],
+        period: periods[goal[1].toLowerCase() as keyof typeof periods],
+      }),
+    };
   if (/^(?:eslatma|qayd|g'oya): .+/.test(command)) {
     const title = clean.slice(clean.indexOf(":") + 1).trim();
     return command.startsWith("g'oya")
@@ -190,7 +243,7 @@ export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
   }
   const money =
     /^(?:(bugun|kecha) )?(?:(transportga|taksiga|ovqatga|kursga|bozorga|yo'lga) )?(\d{1,15}(?:[.,]\d{1,2})?)(?: (ming|million))?(?: (so'm|som|uzs|usd|dollar))? (sarfladim|ketdi|to'ladim|oldim|topdim|tushdi)$/.exec(
-      spokenAmount(command),
+      spokenAmount(command.replace(/(\d) (?=\d{3}(?: |$))/g, "$1")),
     );
   if (money) {
     const [, when, category, value, scale, unit, verb] = money;

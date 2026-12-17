@@ -1,6 +1,8 @@
-﻿# NEXORA OS backend
+﻿# NEXORA OS
 
-Private personal planning, accounting and local automation API. Built with Node.js 24, TypeScript, Express, PostgreSQL 17, Prisma, Zod and Vitest.
+[O‘zbekcha qo‘llanma · kompyuter va iPhone 13 Pro](docs/IPHONE.md)
+
+Private personal planner with a React web app, accounting, a local Uzbek command interpreter and scheduled reminders. Built with Node.js 24, TypeScript, Express, PostgreSQL 17, Prisma, Zod and Vitest.
 
 ## Start with Docker Compose
 
@@ -8,7 +10,7 @@ Copy .env.example to .env. Generate two independent values with the following co
 
     node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
-Run docker compose up --build. Compose supplies the internal database URL and applies migrations. Visit [Swagger UI](http://127.0.0.1:3000/api/v1/docs/) and register the owner on loopback. Single-user mode is enabled by default.
+Run docker compose up --build. Compose supplies the internal database URL and applies migrations. Open [NEXORA](http://127.0.0.1:3000/) and register the owner on loopback. [Swagger UI](http://127.0.0.1:3000/api/v1/docs/) is served on the same port. Single-user mode is enabled by default.
 
 ## Run on the host
 
@@ -19,9 +21,11 @@ Set DATABASE_URL in .env to postgresql://nexora:PASSWORD@127.0.0.1:5433/nexora u
     npm run generate
     npm run migrate
     npm run build
+    npm ci --prefix apps/web
+    npm run build --prefix apps/web
     npm start
 
-Use npm run dev for source execution. Check /api/v1/ready. The default timezone is Asia/Tashkent, currency UZS and language uz.
+For a combined host build set SERVE_WEB=true in the root .env before npm start. The Docker image enables it by default. For development use npm run dev and npm run dev --prefix apps/web in separate terminals. The Vite proxy forwards /api to port 3000. Check /api/v1/ready. The default timezone is Asia/Tashkent, currency UZS and language uz.
 
 ## Verify
 
@@ -32,6 +36,9 @@ Use a separate empty migrated test database, set DATABASE_URL to its URL and set
     npm test
     npm run build
     npm run spec
+    npm run typecheck --prefix apps/web
+    npm test --prefix apps/web
+    npm run build --prefix apps/web
 
 See [architecture](ARCHITECTURE.md), [API](docs/API.md), [frontend integration](docs/FRONTEND_INTEGRATION.md), [database and demo seed](docs/DATABASE.md), [security](docs/SECURITY.md) and [roadmap](ROADMAP.md).
 

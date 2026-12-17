@@ -1,142 +1,268 @@
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Plus, Clock, AlertTriangle } from 'lucide-react';
-import { toast } from 'sonner';
-import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Badge } from '@/components/ui/Badge';
-import { Modal } from '@/components/ui/Modal';
-
-interface CalendarEvent {
-  id: string;
-  title: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  category: string;
-}
-
-const INITIAL_EVENTS: CalendarEvent[] = [
-  { id: '1', title: 'Backend jamoa bilan sinxronizatsiya', date: '2026-12-16', startTime: '14:00', endTime: '15:00', category: 'Ish' },
-  { id: '2', title: 'Sport va dam olish', date: '2026-12-16', startTime: '18:30', endTime: '19:30', category: 'Shaxsiy' },
-  { id: '3', title: 'Investorlar bilan uchrashuv', date: '2026-12-17', startTime: '11:00', endTime: '12:00', category: 'Startap' },
-];
+import { calendarFile } from "@/lib/ical";
+import { download } from "@/lib/download";
+import { useState } from "react";
+import { DateTime } from "luxon";
+import { useTranslation } from "react-i18next";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Clock3,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
+import { useAuthStore } from "@/stores/authStore";
+import { useLive, useCollection, useWrite } from "@/hooks/useLive";
+import { recordsApi, scheduleApi } from "@/services/api";
+import { dayLabel, dateIn } from "@/lib/time";
+import { Editor } from "../records/Editor";
+import { definitions, type Collection } from "../records/definitions";
+import { Records } from "../records/Records";
 
 export function CalendarPage() {
-  const { t } = useTranslation();
-  const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_EVENTS);
-  const [view, setView] = useState<'day' | 'week' | 'agenda'>('agenda');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState('2026-12-16');
-  const [startTime, setStartTime] = useState('15:00');
-  const [endTime, setEndTime] = useState('16:00');
-
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    setEvents([
-      ...events,
-      {
-        id: Date.now().toString(),
-        title: title.trim(),
-        date,
-        startTime,
-        endTime,
-        category: 'Umumiy',
-      },
-    ]);
-    setTitle('');
-    setModalOpen(false);
-    toast.success('Tadbir qo‘shildi');
-  };
-
+  const { t, i18n } = useTranslation();
+  const { user, isDemoMode } = useAuthStore();
+  const zone = user?.timezone ?? "Asia/Tashkent";
+  const [date, setDate] = useState(() => dateIn(zone));
+  const [mode, setMode] = useState<"day" | "week" | "all">("day");
+  const [editing, edit] = useState<string>();
+  const [slot, setSlot] = useState<string>();
+  const selected = DateTime.fromISO(date, { zone }).setLocale(i18n.language);
+  const first = mode === "week" ? selected.startOf("week") : selected;
+  const events = useCollection("events");
+  const write = useWrite();
+  const agenda = useLive(
+    "agenda-" + zone + mode + first.toISODate(),
+    async () => {
+      const days = Array.from(
+        { length: mode === "all" ? 0 : mode === "day" ? 1 : 7 },
+        (_, n) => first.plus({ days: n }).toISODate()!,
+      );
+      return Promise.all(
+        days.map(async (day) => ({ day, ...(await scheduleApi.get(day)) })),
+      );
+    },
+  );
+  if (isDemoMode)
+    return <p>Taqvimdan foydalanish uchun hisobingizga kiring.</p>;
+  const shift = (n: number) =>
+    setDate(selected.plus({ days: mode === "week" ? 7 * n : n }).toISODate()!);
+  const chosen = events.data?.find((row) => row.id === editing);
+  const clock = (ts: number) =>
+    DateTime.fromMillis(ts, { zone }).toFormat("HH:mm");
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-text-primary">{t('nav.calendar')}</h2>
-          <p className="text-xs text-text-secondary">
-            Asia/Tashkent (UTC+5) • Aqlli vaqt bloklari
-          </p>
+          <h2 className="text-xl font-bold">{t("nav.calendar")}</h2>
+          <p className="text-xs text-text-secondary">{zone}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-border bg-surface p-1">
-            {(['day', 'week', 'agenda'] as const).map((v) => (
-              <Button
-                key={v}
-                size="sm"
-                variant={view === v ? 'primary' : 'ghost'}
-                onClick={() => setView(v)}
-              >
-                {v === 'day' ? 'Kun' : v === 'week' ? 'Hafta' : 'Kun tartibi'}
-              </Button>
-            ))}
-          </div>
-          <Button size="sm" onClick={() => setModalOpen(true)}>
-            <Plus className="h-4 w-4" />
-            <span>Tadbir</span>
+        {mode !== "all" && (
+          <Button onClick={() => setSlot(date)}>
+            <Plus size={16} />
+            Tadbir
           </Button>
-        </div>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Rejalashtirilgan tadbirlar</CardTitle>
-          <Badge variant="info">Asia/Tashkent</Badge>
-        </CardHeader>
-        <div className="space-y-3">
-          {events.map((ev) => (
-            <div
-              key={ev.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-bg/60 p-3.5"
+        )}
+      </header>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1">
+          {(["day", "week", "all"] as const).map((v) => (
+            <Button
+              key={v}
+              size="sm"
+              variant={v === mode ? "primary" : "secondary"}
+              onClick={() => setMode(v)}
             >
-              <div>
-                <p className="text-sm font-medium text-text-primary">{ev.title}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-text-muted">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>
-                    {ev.date} • {ev.startTime} – {ev.endTime}
-                  </span>
-                </p>
-              </div>
-              <Badge variant="accent">{ev.category}</Badge>
-            </div>
+              {{ day: "Kun", week: "Hafta", all: "Barcha tadbirlar" }[v]}
+            </Button>
           ))}
         </div>
-      </Card>
-
-      <Card className="border-warning/30 bg-warning/5">
-        <div className="flex items-center gap-3">
-          <AlertTriangle className="h-5 w-5 text-warning shrink-0" />
-          <p className="text-xs text-text-secondary">
-            16-dekabr soat 15:00 – 18:30 oralig‘ida 3.5 soatlik bo‘sh vaqt bloki mavjud.
-          </p>
-        </div>
-      </Card>
-
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Yangi tadbir">
-        <form onSubmit={handleCreate} className="space-y-4">
-          <Input
-            required
-            placeholder="Tadbir nomi"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <div className="grid grid-cols-2 gap-2">
-            <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-            <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
-              {t('common.cancel')}
+        {mode !== "all" && (
+          <div className="flex items-center gap-1">
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={t("common.back")}
+              onClick={() => shift(-1)}
+            >
+              <ChevronLeft size={17} />
             </Button>
-            <Button type="submit">{t('common.save')}</Button>
+            <input
+              type="date"
+              className="rounded-lg bg-surface p-2"
+              aria-label="Sana"
+              value={date}
+              onChange={(e) => {
+                if (e.target.value) setDate(e.target.value);
+              }}
+            />
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={t("common.next")}
+              onClick={() => shift(1)}
+            >
+              <ChevronRight size={17} />
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setDate(dateIn(zone))}
+            >
+              Bugun
+            </Button>
           </div>
-        </form>
-      </Modal>
-    </div>
+        )}
+      </div>
+      {mode !== "all" && agenda.data?.some((day) => day.slots.length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary">
+          <span>
+            Ko‘rsatilgan vaqtlar va tadbir nomlari faylga yoziladi. Nusxani
+            shaxsiy saqlang.
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              if (agenda.data)
+                download(
+                  new Blob([calendarFile(agenda.data)], {
+                    type: "text/calendar;charset=utf-8",
+                  }),
+                  "nexora-" + first.toISODate() + ".ics",
+                );
+            }}
+          >
+            .ics yuklash
+          </Button>
+        </div>
+      )}
+      {mode === "all" ? (
+        <Records kind="events" />
+      ) : agenda.isError || events.isError ? (
+        <Button
+          onClick={() => {
+            agenda.refetch();
+            events.refetch();
+          }}
+        >
+          {t("common.retry")}
+        </Button>
+      ) : !agenda.data ? (
+        <p>{t("common.loading")}</p>
+      ) : (
+        <div
+          className={
+            mode === "week" ? "grid gap-3 md:grid-cols-2 xl:grid-cols-3" : ""
+          }
+        >
+          {agenda.data.map(
+            ({ day, slots, conflicts, free, availableMinutes }) => (
+              <Card key={day}>
+                <CardHeader>
+                  <CardTitle>
+                    {dayLabel(DateTime.fromISO(day, { zone }), i18n.language)}
+                  </CardTitle>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    aria-label={day + " yangi tadbir"}
+                    onClick={() => setSlot(day)}
+                  >
+                    <Plus size={16} />
+                  </Button>
+                </CardHeader>
+                {!slots.length && (
+                  <p className="py-3 text-sm text-text-secondary">
+                    Rejalashtirilgan ishlar yo‘q.
+                  </p>
+                )}
+                {slots.map((s) => {
+                  const collision = conflicts.some((ids) => ids.includes(s.id));
+                  const type = definitions[s.kind as Collection]?.name;
+                  return (
+                    <div
+                      key={s.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-mono text-accent-secondary">
+                          {clock(s.start)} – {clock(s.end)} · {type}
+                        </p>
+                        <p className="my-1 break-words font-medium">
+                          {s.title}
+                        </p>
+                        {collision && (
+                          <Badge variant="warning">Vaqtlar ustma-ust</Badge>
+                        )}
+                      </div>
+                      {s.kind === "events" && (
+                        <div className="flex gap-1">
+                          <Button
+                            disabled={!events.data}
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("common.edit")}
+                            onClick={() => edit(s.id)}
+                          >
+                            <Pencil size={15} />
+                          </Button>
+                          <Button
+                            disabled={write.isPending}
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("common.delete")}
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  "Tadbir va uning takrorlari o‘chirilsinmi?",
+                                )
+                              )
+                                write.mutate(() =>
+                                  recordsApi.remove("events", s.id),
+                                );
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <details className="border-t border-border pt-3 text-sm text-text-secondary">
+                  <summary className="cursor-pointer">
+                    <Clock3 size={15} className="mr-2 inline" />
+                    Bo‘sh vaqt · {Math.floor(availableMinutes / 60)} soat{" "}
+                    {availableMinutes % 60} daqiqa
+                  </summary>
+                  {free.map((f) => (
+                    <p className="mt-2 font-mono" key={f.start}>
+                      {clock(Date.parse(f.start))} – {clock(Date.parse(f.end))}
+                    </p>
+                  ))}
+                </details>
+              </Card>
+            ),
+          )}
+        </div>
+      )}
+      {(chosen || slot) && (
+        <Editor
+          kind="events"
+          row={chosen}
+          preset={
+            slot ? { start: slot + "T10:00", end: slot + "T11:00" } : undefined
+          }
+          close={() => {
+            edit(undefined);
+            setSlot(undefined);
+          }}
+        />
+      )}
+    </section>
   );
 }

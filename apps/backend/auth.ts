@@ -63,12 +63,12 @@ auth.post("/auth/refresh", limiter(30), async (req, res) => {
     if (!s || s.expires <= new Date()) return null;
     await lock(t, s.userId);
     const retired = await t.session.updateMany({
-      where: { id: s.id, revoked: false },
+      where: { id: s.id, userId: s.userId, revoked: false },
       data: { revoked: true },
     });
     if (!retired.count) {
       await t.session.updateMany({
-        where: { family: s.family },
+        where: { family: s.family, userId: s.userId },
         data: { revoked: true },
       });
       await audit(t, s.userId, "replay", s.id);

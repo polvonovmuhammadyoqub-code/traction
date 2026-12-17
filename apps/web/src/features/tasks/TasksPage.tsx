@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Check, Trash2, List, Columns3 } from "lucide-react";
+import { Editor } from "../records/Editor";
+import { Plus, Pencil, Check, Trash2, List, Columns3 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -21,6 +22,7 @@ export function TasksPage() {
     status: data.done ? "done" : "todo",
   }));
   const [view, setView] = useState<"list" | "kanban">("list");
+  const [editing, edit] = useState<string>();
   const [newTitle, setNewTitle] = useState("");
 
   if (demo) return <p>Vazifalarni boshqarish uchun hisobingizga kiring.</p>;
@@ -29,6 +31,7 @@ export function TasksPage() {
       <Button onClick={() => query.refetch()}>Yuklanmadi. Qayta urinish</Button>
     );
   if (!query.data) return <p>Yuklanmoqda…</p>;
+  const selected = query.data.find((r) => r.id === editing);
   const addTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || write.isPending) return;
@@ -81,6 +84,9 @@ export function TasksPage() {
         </div>
       </div>
 
+      {selected && (
+        <Editor kind="tasks" row={selected} close={() => edit(undefined)} />
+      )}
       <form onSubmit={addTask} className="flex gap-2">
         <Input
           disabled={write.isPending}
@@ -102,9 +108,9 @@ export function TasksPage() {
           {tasks.map((task) => (
             <div
               key={task.id}
-              className="flex items-center justify-between gap-3 px-3 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 px-3 py-3"
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1 basis-36">
                 <button
                   type="button"
                   onClick={() => toggleDone(task.id)}
@@ -139,6 +145,14 @@ export function TasksPage() {
                 >
                   {task.priority}
                 </Badge>
+                <button
+                  type="button"
+                  aria-label={t("common.edit")}
+                  className="p-1.5 text-text-secondary"
+                  onClick={() => edit(task.id)}
+                >
+                  <Pencil size={15} />
+                </button>
                 <button
                   type="button"
                   onClick={() => removeTask(task.id)}

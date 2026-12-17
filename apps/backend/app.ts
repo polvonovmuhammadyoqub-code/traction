@@ -1,3 +1,10 @@
+import {
+  listDocuments,
+  uploadDocument,
+  editDocument,
+  deleteDocument,
+  downloadDocument,
+} from "./documents";
 import { uzbek } from "./uzbek";
 import express, { ErrorRequestHandler, Request } from "express";
 import helmet from "helmet";
@@ -38,7 +45,11 @@ import {
 export const app = express(),
   api = express.Router();
 app.use(
-  helmet(),
+  helmet({
+    contentSecurityPolicy: {
+      directives: { imgSrc: ["'self'", "data:", "blob:"] },
+    },
+  }),
   cors({ origin: (process.env.CORS_ORIGINS ?? "").split(",").filter(Boolean) }),
 );
 app.use("/api/v1", api);
@@ -62,7 +73,20 @@ api.get("/openapi.json", (_, res) => {
   res.json(spec);
 });
 api.use("/docs", swagger.serve, swagger.setup(spec));
-api.use(limiter(180), express.json({ limit: "256kb" }), auth);
+const normalBody = express.json({ limit: "256kb" });
+api.use(
+  limiter(180),
+  (req, res, next) =>
+    req.method === "POST" && /^\/documents\/?$/i.test(req.path)
+      ? next()
+      : normalBody(req, res, next),
+  auth,
+);
+api.post(
+  "/documents",
+  limiter(12),
+  express.json({ limit: "7mb", inflate: false }),
+);
 const paging = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   page: z.coerce.number().int().positive().max(100000).default(1),
@@ -115,6 +139,11 @@ function route(
     res.json({ data: result });
   });
 }
+route("get", "/documents", listDocuments);
+route("post", "/documents", uploadDocument);
+route("get", "/documents/:id", downloadDocument);
+route("put", "/documents/:id", editDocument);
+route("delete", "/documents/:id", deleteDocument);
 route("get", "/me", (t, id) =>
   t.user.findUniqueOrThrow({ where: { id }, select: publicUser }),
 );
@@ -131,6 +160,7 @@ route("get", "/export", async (t, userId) => ({
     where: { id: userId },
     select: publicUser,
   }),
+  documents: await listDocuments(t, userId),
   records: await rows(t, userId),
   history: await t.audit.findMany({ where: { userId } }),
 }));
@@ -410,6 +440,16 @@ route("post", "/agent/:id/undo", async (t, u, r) => {
   await audit(t, u, "undo." + row.kind, recordId);
   return { undone: true, recordId };
 });
+if (process.env.SERVE_WEB === "true") {
+  const directory = process.cwd() + "/apps/web/dist";
+  app.use(express.static(directory, { index: false, redirect: false }));
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res, next) => {
+    if (!req.accepts("html") || req.path.includes(".")) return next();
+    res
+      .set("Cache-Control", "no-cache")
+      .sendFile("index.html", { root: directory });
+  });
+}
 app.use(() => {
   throw new Fault(404, "Route not found");
 });

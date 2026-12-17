@@ -1,4 +1,8 @@
-import { useState, useRef, useEffect } from "react";
+import { Camera } from "./Camera";
+import { Camera as Photo, Undo2 } from "lucide-react";
+import { Microphone, Speak } from "./Voice";
+import { useCollection } from "@/hooks/useLive";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Send, Bot } from "lucide-react";
@@ -15,11 +19,14 @@ interface Chat {
   data: {
     text: string;
     confirmed?: string;
+    confirmedAt?: string;
     undone?: boolean;
     action: {
       kind?: string;
       help?: string;
       reply?: string;
+      memoryId?: string;
+      briefing?: { items: string[]; count: number };
       conflict?: boolean;
       report?: Report;
       input?: Record<string, unknown>;
@@ -28,7 +35,20 @@ interface Chat {
     };
   };
 }
+function ApprovedMemory({ id }: { id: string }) {
+  const preferences = useCollection("preferences");
+  const entry = preferences.data?.find((r) => r.id === id && r.data.approved);
+  return (
+    <p>
+      {preferences.isLoading
+        ? "Yuklanmoqda…"
+        : (entry?.data.value ?? "Qaydga ruxsat berilmagan yoki u o‘chirilgan.")}
+    </p>
+  );
+}
 export function AssistantPage() {
+  const [camera, showCamera] = useState(false);
+  const closeCamera = useCallback(() => showCamera(false), []);
   const { t } = useTranslation();
   const { state } = useLocation();
   const [input, setInput] = useState<string>(state?.command ?? "");
@@ -46,6 +66,11 @@ export function AssistantPage() {
   function send(text: string) {
     text = text.trim();
     if (!text || write.isPending) return;
+    if (/^kamerani och[.!?]?$/i.test(text)) {
+      showCamera(true);
+      setInput("");
+      return;
+    }
     const key =
       retry.current?.text === text ? retry.current.key : crypto.randomUUID();
     retry.current = { text, key };
@@ -57,11 +82,18 @@ export function AssistantPage() {
     });
   }
   return (
-    <section className="flex h-[calc(100dvh-11rem)] flex-col gap-4">
-      <h2 className="flex gap-2 text-xl font-bold">
-        <Bot className="text-accent" /> {t("nav.assistant")}
-      </h2>
-      <Card className="flex-1 overflow-y-auto space-y-5 p-4">
+    <section className="flex h-[calc(100dvh-12rem)] min-h-[330px] flex-col gap-3 lg:h-[calc(100dvh-8rem)]">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex gap-2 text-lg font-bold">
+          <Bot className="text-accent" /> {t("nav.assistant")}
+        </h2>
+        <Button variant="secondary" size="sm" onClick={() => showCamera(true)}>
+          <Photo size={16} />
+          Kamera
+        </Button>
+      </div>
+      {camera && <Camera close={closeCamera} />}
+      <Card className="min-h-0 flex-1 overflow-y-auto space-y-5 p-3">
         {history.isError ? (
           <Button onClick={() => history.refetch()}>Qayta yuklash</Button>
         ) : history.isLoading ? (
@@ -85,6 +117,24 @@ export function AssistantPage() {
                       a.reply ??
                       (a.kind ? "Amalni tekshiring" : "Hisobot")}
                   </p>
+                  {a.memoryId && <ApprovedMemory id={a.memoryId} />}
+                  {a.briefing && a.briefing.count > 5 && (
+                    <details>
+                      <summary>Kun tartibi</summary>
+                      {a.briefing.items.map((v, i) => (
+                        <p key={i}>{v}</p>
+                      ))}
+                    </details>
+                  )}
+                  <Speak
+                    text={
+                      a.help ??
+                      a.reply ??
+                      (a.kind
+                        ? "Tasdiqlashdan oldin ma’lumotlarni tekshiring."
+                        : "Hisobot")
+                    }
+                  />
                   {a.report?.totals.map((row) => (
                     <p key={row.currency}>
                       Kirim {formatMoney(row.income, row.currency)} · Xarajat{" "}
@@ -107,7 +157,35 @@ export function AssistantPage() {
                       {data.undone ? (
                         "Qaytarildi"
                       ) : data.confirmed ? (
-                        <span role="status">Tasdiqlandi</span>
+                        <div className="flex flex-wrap gap-2 items-center">
+                          <span role="status">Tasdiqlandi</span>
+                          {!a.id &&
+                            data.confirmedAt &&
+                            Date.now() - Date.parse(data.confirmedAt) <
+                              600000 && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={write.isPending}
+                                onClick={() => {
+                                  if (
+                                    confirm("Yaratilgan yozuv qaytarilsinmi?")
+                                  )
+                                    write.mutate(() =>
+                                      apiRequest("/agent/" + id + "/undo", {
+                                        method: "POST",
+                                        body: JSON.stringify({
+                                          recordId: data.confirmed,
+                                        }),
+                                      }),
+                                    );
+                                }}
+                              >
+                                <Undo2 size={14} />
+                                Qaytarish
+                              </Button>
+                            )}
+                        </div>
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           <Button
@@ -143,7 +221,7 @@ export function AssistantPage() {
           })}
         <div ref={bottom} />
       </Card>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex shrink-0 gap-2 overflow-x-auto [&>button]:shrink-0">
         {["Bugungi rejam", "Haftalik hisobot", "Startaplarim"].map((text) => (
           <Button
             key={text}
@@ -165,11 +243,16 @@ export function AssistantPage() {
       >
         <input
           className="min-w-0 flex-1 text-sm outline-none"
+          aria-label="Buyruq"
           disabled={write.isPending}
           value={input}
           maxLength={4000}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("dashboard.commandPlaceholder")}
+        />
+        <Microphone
+          append={(text) => setInput((s) => (s + " " + text).trim())}
+          disabled={write.isPending || camera}
         />
         <Button
           aria-label="Yuborish"

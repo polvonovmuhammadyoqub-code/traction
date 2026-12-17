@@ -10,7 +10,7 @@ export function useLive<T>(key: string, load: () => Promise<T>) {
     queryKey: ["live", user?.id, key],
     queryFn: load,
     enabled: !!user && !isDemoMode,
-    staleTime: 0,
+    staleTime: 10000,
   });
 }
 
@@ -28,7 +28,11 @@ export function useCollection<K extends Kind>(kind: K) {
 export function useWrite() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (run: () => Promise<unknown>) => run(),
+    networkMode: "always",
+    mutationFn: (run: () => Promise<unknown>) => {
+      if (!navigator.onLine) throw Error("Internetga qayta ulaning");
+      return run();
+    },
     onSettled: () => client.invalidateQueries({ queryKey: ["live"] }),
     onError: (err) => toast.error(err.message || "Amal bajarilmadi"),
   });

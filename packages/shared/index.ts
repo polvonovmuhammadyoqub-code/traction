@@ -56,7 +56,7 @@ const task = {
 };
 const goal = {
   ...tracked,
-  period,
+  period: z.enum(["day", "week", "month", "quarter", "year"]),
   dependencies: z.array(id).max(50).default([]),
 };
 const obj = z.strictObject;
@@ -88,12 +88,18 @@ export const schemas = {
   tasks: obj(task),
   events: obj(slot),
   reviews: obj({ ...base, date, period: z.enum(["day", "week"]) }),
-  projects: obj(base),
+  projects: obj({
+    ...base,
+    stage: title.optional(),
+    progress,
+    stack: title.optional(),
+  }),
   roadmaps: obj({ ...tracked, projectId: id }),
   customers: obj({
     ...base,
     projectId: id,
     stage: title,
+    company: title.optional(),
     email: safe.pipe(z.email()).optional(),
   }),
   meetings: obj({ ...slot, projectId: id, customerId: id.optional() }),
@@ -102,14 +108,29 @@ export const schemas = {
   homework: obj({ ...task, subjectId: id }),
   exams: obj({ ...slot, subjectId: id }),
   courses: obj({ ...tracked, subjectId }),
-  competitions: obj(slot),
+  competitions: obj({
+    ...slot,
+    stage: title.optional(),
+    category: title.optional(),
+  }),
   study: obj({ ...slot, subjectId: id }),
   learning: obj({ ...tracked, subjectId }),
-  preferences: obj({ title, value: safe }),
-  notes: obj(base),
+  preferences: obj({
+    title,
+    value: safe,
+    category: title.optional(),
+    approved: z.boolean().default(false),
+  }),
+  notes: obj({
+    ...base,
+    folder: title.optional(),
+    tags: z.array(title).max(20).optional(),
+    projectId,
+  }),
   ideas: obj(base),
   journal: obj({ ...base, date }),
   jobs: obj({
+    enabled: z.boolean().default(true),
     title,
     ...recurring,
     type: z.enum(["morning", "evening", "weekly", "monthly", "deadline"]),
@@ -193,8 +214,42 @@ export type Report = {
   };
 };
 export type Schedule = {
-  slots: Array<{ id: string; start: number; end: number }>;
+  slots: Array<{
+    title?: string;
+    kind?: string;
+    id: string;
+    start: number;
+    end: number;
+  }>;
   conflicts: [string, string][];
   free: Array<{ start: string; end: string }>;
   availableMinutes: number;
 };
+
+export const fileLimit = 5 * 1024 * 1024;
+export const fileMeta = z.strictObject({
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(140)
+    .regex(/^[^\p{Cc}\p{Cf}\\/:*?"<>|]+$/u),
+  category: title,
+  tags: z.array(title).max(12).default([]),
+  archived: z.boolean().default(false),
+});
+export const upload = fileMeta.extend({
+  mime: z.enum(["image/jpeg", "image/png", "application/pdf"]),
+  base64: z
+    .string()
+    .min(4)
+    .max(4 * Math.ceil(fileLimit / 3)),
+});
+export const fileInfo = fileMeta.extend({
+  id,
+  mime: upload.shape.mime,
+  size: z.int().positive(),
+  createdAt: instant,
+  updatedAt: instant,
+});
+export type FileInfo = z.output<typeof fileInfo>;

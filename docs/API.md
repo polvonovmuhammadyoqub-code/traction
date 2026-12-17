@@ -12,11 +12,17 @@ Success responses wrap values in {"data":...}. CSV and OpenAPI downloads return 
 |GET /sessions, DELETE /sessions/{id}|List active sessions or revoke a family|
 |GET, PUT /me|Read profile or replace name, language, timezone and currency|
 |GET /export, DELETE /me|Download profile, records and activity or erase all user data with {"confirm":"DELETE"}|
+|GET, POST /documents|List owner metadata or upload one file|
+|GET, PUT, DELETE /documents/{id}|Download with base64 payload, replace metadata or remove a file|
 |GET /activity|Audit and goal progress history, optional target UUID, page and limit|
 |GET /reports|Optional date, period and projectId. Period accepts day, week, month or year.|
 |GET /schedule|Optional date. Returns occupied slots, conflicting ID pairs, free intervals and free minutes.|
 |GET /transactions.csv, POST /import|Download ledger or send {"csv":"..."} for atomic import|
 |POST /agent, /agent/{id}/confirm|Parse a command or execute a stored proposal|
+
+## Documents
+
+POST /documents accepts title (without extension), category, tags, archived, mime and base64 without a data URL prefix. Metadata updates accept title, category, tags and archived. File bytes are immutable. PNG, JPEG and PDF up to 5 MiB are supported. Each user can store up to 500 documents and 100 MiB including archived entries. Limit violations return 413 and an unknown or inaccessible ID returns 404. GET /export contains metadata only.
 
 ## Collections
 
@@ -81,3 +87,12 @@ Additional examples for POST /agent
 - Bu oy qancha sarfladim? — includes a spoken summary with separate currency totals.
 
 Telegram demo is a test-only in-memory fixture in apps/backend/telegram-demo.ts. It cannot read chats, send messages or authenticate. No live provider is enabled.
+
+## Additional planner and agent behavior
+
+Schedule slots include the record title and kind. Slot times are clipped to the requested local day. Jobs default to enabled. Set enabled to false with a full PUT payload to pause a job. Quarterly goals use period quarter. A project can have a stage, progress and stack, and customers can have company and email.
+
+- Ochiq vazifalar, Maqsadlarim, Mijozlarim request briefings.
+- Haftalik maqsad: Yangi dars proposes a goal. Commands can start with Polvonovvs Agent or Nexora.
+- Xotira: Rang returns only the matching preference ID when exactly one approved entry matches. Recheck approval before rendering the value.
+- Kamerani och is handled entirely in the web client.

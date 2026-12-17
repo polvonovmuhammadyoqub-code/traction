@@ -270,6 +270,113 @@ it("protects edited projects and summarizes project work", async () => {
     expect.objectContaining({ id: project.id, open: 1 }),
   );
 });
+it("isolates documents, metadata, archive and downloads", async () => {
+  const base64 = Buffer.from("%PDF-1.4\n% synthetic sample\n%%EOF").toString(
+    "base64",
+  );
+  const body = {
+    title: "Example",
+    category: "Test",
+    mime: "application/pdf",
+    base64,
+  };
+  await api
+    .post(base + "documents")
+    .send(body)
+    .expect(401);
+  await post("documents", { ...body, title: "../path" }).expect(400);
+  await post("documents", { ...body, mime: "image/png" }).expect(400);
+  const item = (await post("documents", body).expect(200)).body.data;
+  const path = "documents/" + item.id;
+  expect(item.base64).toBeUndefined();
+  expect((await get(path)).body.data.base64).toBe(base64);
+  expect((await get("documents")).body.data[0].content).toBeUndefined();
+  await api
+    .put(base + path)
+    .set("Authorization", bearer)
+    .send({
+      title: "Archived",
+      category: "Demo",
+      archived: true,
+      tags: ["test"],
+    })
+    .expect(200);
+  expect((await get("export")).body.data.documents[0].archived).toBe(true);
+  await api
+    .delete(base + path)
+    .set("Authorization", bearer)
+    .expect(200);
+  await get(path).expect(404);
+});
+it("hides files owned by another user", async () => {
+  const owner = await db.user.create({
+    data: {
+      email: randomUUID() + "@example.invalid",
+      passwordHash: "disabled",
+      name: "Other",
+    },
+  });
+  try {
+    const d = await db.document.create({
+      data: {
+        userId: owner.id,
+        title: "Other",
+        category: "Demo",
+        content: Buffer.from("sample"),
+        size: 6,
+        mime: "application/pdf",
+      },
+    });
+    const path = "documents/" + d.id;
+    await get(path).expect(404);
+    await api
+      .delete(base + path)
+      .set("Authorization", bearer)
+      .expect(404);
+    await api
+      .put(base + path)
+      .set("Authorization", bearer)
+      .send({ title: "Demo", category: "Test" })
+      .expect(404);
+    expect((await get("documents")).body.data).toEqual([]);
+  } finally {
+    await db.user.delete({ where: { id: owner.id } });
+  }
+});
+it("looks up only explicitly approved preferences without copying the value to chat", async () => {
+  const ask = async () =>
+    (await post("agent", { text: "Xotira: Rang" })).body.data.data.action;
+  const record = (
+    await post("records/preferences", { title: "Rang", value: "Sariq" })
+  ).body.data;
+  expect((await ask()).memoryId).toBeUndefined();
+  await api
+    .put(base + "records/preferences/" + record.id)
+    .set("Authorization", bearer)
+    .send({ ...record.data, approved: true })
+    .expect(200);
+  const reply = await ask();
+  expect(reply.memoryId).toBe(record.id);
+  expect(JSON.stringify(reply)).not.toContain("Sariq");
+});
+it("keeps disabled jobs out of the queue and supports quarterly goals", async () => {
+  const paused = await post("records/jobs", {
+    title: "Paused",
+    next: "2025-01-01T10:00:00Z",
+    type: "weekly",
+    repeat: "week",
+    enabled: false,
+  }).expect(200);
+  expect(paused.body.data.due).toBeNull();
+  await post("records/goals", { title: "Spring", period: "quarter" }).expect(
+    200,
+  );
+  const proposal = await post("agent", {
+    text: "Nexora, haftalik maqsad: Sinov",
+  }).expect(200);
+  expect(proposal.body.data.data.action.input.period).toBe("week");
+});
+
 it("exports records and cascades confirmed account deletion", async () => {
   await post("records/journal", {
     title: "Example",

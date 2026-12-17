@@ -1,63 +1,98 @@
-import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'sonner';
-import { AppShell } from '@/components/layout/AppShell';
-import { LoginPage } from '@/features/auth/LoginPage';
-import { useAuthStore } from '@/stores/authStore';
-import { useUIStore } from '@/stores/uiStore';
-import { Skeleton } from '@/components/ui/EmptyState';
+import { Suspense, lazy, useEffect } from "react";
+import i18n from "@/i18n";
+import {
+  useLocation,
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "sonner";
+import { AppShell } from "@/components/layout/AppShell";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { useAuthStore } from "@/stores/authStore";
+import { useUIStore } from "@/stores/uiStore";
+import { Skeleton } from "@/components/ui/EmptyState";
 
 const DashboardPage = lazy(() =>
-  import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+  import("@/features/dashboard/DashboardPage").then((m) => ({
+    default: m.DashboardPage,
+  })),
 );
 const AssistantPage = lazy(() =>
-  import('@/features/assistant/AssistantPage').then((m) => ({ default: m.AssistantPage }))
+  import("@/features/assistant/AssistantPage").then((m) => ({
+    default: m.AssistantPage,
+  })),
 );
 const TasksPage = lazy(() =>
-  import('@/features/tasks/TasksPage').then((m) => ({ default: m.TasksPage }))
+  import("@/features/tasks/TasksPage").then((m) => ({ default: m.TasksPage })),
 );
 const CalendarPage = lazy(() =>
-  import('@/features/calendar/CalendarPage').then((m) => ({ default: m.CalendarPage }))
+  import("@/features/calendar/CalendarPage").then((m) => ({
+    default: m.CalendarPage,
+  })),
 );
 const TractionPage = lazy(() =>
-  import('@/features/traction/TractionPage').then((m) => ({ default: m.TractionPage }))
+  import("@/features/traction/TractionPage").then((m) => ({
+    default: m.TractionPage,
+  })),
 );
 const FinancePage = lazy(() =>
-  import('@/features/finance/FinancePage').then((m) => ({ default: m.FinancePage }))
+  import("@/features/finance/FinancePage").then((m) => ({
+    default: m.FinancePage,
+  })),
 );
 const StartupsPage = lazy(() =>
-  import('@/features/startups/StartupsPage').then((m) => ({ default: m.StartupsPage }))
+  import("@/features/startups/StartupsPage").then((m) => ({
+    default: m.StartupsPage,
+  })),
 );
 const CrmPage = lazy(() =>
-  import('@/features/crm/CrmPage').then((m) => ({ default: m.CrmPage }))
+  import("@/features/crm/CrmPage").then((m) => ({ default: m.CrmPage })),
 );
 const EducationPage = lazy(() =>
-  import('@/features/education/EducationPage').then((m) => ({ default: m.EducationPage }))
+  import("@/features/education/EducationPage").then((m) => ({
+    default: m.EducationPage,
+  })),
 );
 const OpportunitiesPage = lazy(() =>
-  import('@/features/opportunities/OpportunitiesPage').then((m) => ({ default: m.OpportunitiesPage }))
+  import("@/features/opportunities/OpportunitiesPage").then((m) => ({
+    default: m.OpportunitiesPage,
+  })),
 );
 const NotesPage = lazy(() =>
-  import('@/features/notes/NotesPage').then((m) => ({ default: m.NotesPage }))
+  import("@/features/notes/NotesPage").then((m) => ({ default: m.NotesPage })),
 );
 const DocumentsPage = lazy(() =>
-  import('@/features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage }))
+  import("@/features/documents/DocumentsPage").then((m) => ({
+    default: m.DocumentsPage,
+  })),
 );
 const MemoryPage = lazy(() =>
-  import('@/features/memory/MemoryPage').then((m) => ({ default: m.MemoryPage }))
+  import("@/features/memory/MemoryPage").then((m) => ({
+    default: m.MemoryPage,
+  })),
 );
 const AnalyticsPage = lazy(() =>
-  import('@/features/analytics/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))
+  import("@/features/analytics/AnalyticsPage").then((m) => ({
+    default: m.AnalyticsPage,
+  })),
 );
 const AutomationsPage = lazy(() =>
-  import('@/features/automations/AutomationsPage').then((m) => ({ default: m.AutomationsPage }))
+  import("@/features/automations/AutomationsPage").then((m) => ({
+    default: m.AutomationsPage,
+  })),
 );
 const IntegrationsPage = lazy(() =>
-  import('@/features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage }))
+  import("@/features/integrations/IntegrationsPage").then((m) => ({
+    default: m.IntegrationsPage,
+  })),
 );
 const SettingsPage = lazy(() =>
-  import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+  import("@/features/settings/SettingsPage").then((m) => ({
+    default: m.SettingsPage,
+  })),
 );
 
 const queryClient = new QueryClient({
@@ -69,8 +104,8 @@ const queryClient = new QueryClient({
   },
 });
 
-useAuthStore.subscribe((state,old)=>{
- if(state.user?.id!==old.user?.id)queryClient.clear();
+useAuthStore.subscribe((state, old) => {
+  if (state.user?.id !== old.user?.id) queryClient.clear();
 });
 function PageLoader() {
   return (
@@ -83,18 +118,24 @@ function PageLoader() {
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const location = useLocation();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
   return <>{children}</>;
 }
 
 export function App() {
+  const lang = useUIStore((s) => s.language);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    void i18n.changeLanguage(lang);
+  }, [lang]);
   const theme = useUIStore((s) => s.theme);
 
   useEffect(() => {
-    document.documentElement.classList.remove('dark', 'light');
+    document.documentElement.classList.remove("dark", "light");
     document.documentElement.classList.add(theme);
   }, [theme]);
 
@@ -134,7 +175,14 @@ export function App() {
           </Routes>
         </Suspense>
       </BrowserRouter>
-      <Toaster theme={theme} position="bottom-right" richColors />
+      <Toaster
+        theme={theme}
+        position="bottom-right"
+        offset={{ bottom: 84 }}
+        mobileOffset={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
+        duration={2600}
+        richColors
+      />
     </QueryClientProvider>
   );
 }
