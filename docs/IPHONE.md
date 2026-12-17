@@ -31,6 +31,6 @@ Ilova ochiq turganda sessiya xotirada saqlanadi. Yangi oyna yoki sahifa qayta yu
 
 - Mikrofon tugmasi brauzer nutqni tanishga ruxsat bersa chiqadi. Ovoz brauzerning nutq xizmatiga yuborilishi mumkin. Matnni ko‘rib, so‘ng jo‘nating. Klaviatura diktovkasi yoki oddiy matn ham ishlaydi. O‘zbekcha ovoz har bir qurilmada mavjud bo‘lmasligi mumkin.
 - “Ochiq vazifalar”, “Ertangi rejam”, “Mijozlarim” yoki “Haftalik maqsad: Yangi darsni tugatish” buyruqlarini sinang. Yangi yozuv faqat tasdiqlangach saqlanadi. “Xotira: Rang” buyrug‘i tegishli ruxsat berilgan yagona “Rang” qaydini topadi.
-- “Kamerani och” buyrug‘i brauzer ruxsatini so‘raydi. Agent suratni qurilmada ko‘rsatadi va faqat yorug‘likni o‘lchaydi. Hujjatlar sahifasida alohida tanlangan faylgina saqlash tugmasi orqali serverga yuboriladi.
+- “Kamerani och” buyrug‘i brauzer ruxsatini so‘raydi. Agent kadr yorug‘ligini o‘lchaydi. “Taomni tahlil qilish” tugmasi [Health kamerasini](HEALTH.md) ochadi. Hujjatlar sahifasida alohida tanlangan faylgina saqlash tugmasi orqali serverga yuboriladi.
 - Taqvimda kun yoki haftani tanlang. Vaqt belgilangan yozuvlar bor bo‘lsa “.ics yuklash” tugmasi ko‘rinadi. Faylda ko‘rinib turgan oraliqlar va nomlar bo‘ladi. Yarim tundan o‘tadigan voqealar kunlar bo‘yicha ajratiladi. Import bir martalik, qayta import ayrim ilovalarda nusxa yaratishi mumkin.
 - Avtomatlashtirish bo‘limida xizmat ishlayotgan paytda yaratilgan oxirgi 100 ta bildirishnomani ko‘rish mumkin. Ochiq sahifa har daqiqada yangilanadi. Telefonning push xabarlari va Telegram hisobiga kirish yoqilmagan.

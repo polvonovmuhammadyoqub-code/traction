@@ -24,10 +24,19 @@ Menyu → Health orqali oching. Tahlil uchun tashqi model kaliti talab qilinmayd
 | Sabzi · FDC 170394 | 12 g | 12 g |
 | Kungaboqar yog‘i · FDC 171017 | 5 g | 13 g |
 
-Kundalik kiritilgan ma’lumotlar bilan cheklanadi. Jismoniy faollik daqiqalarda, suv millilitrda hisoblanadi. Ovqatdan sarflangan energiya chegirilmaydi. Shaxsiy kaloriya maqsadi yoki tibbiy tashxis berilmaydi. Kamera suratidan taom vaznini aniqlash bu versiyaga kirmaydi.
+Kundalik kiritilgan ma’lumotlar bilan cheklanadi. Jismoniy faollik daqiqalarda, suv millilitrda hisoblanadi. Ovqatdan sarflangan energiya chegirilmaydi. Shaxsiy kaloriya maqsadi yoki tibbiy tashxis berilmaydi. Porsiya vaznini foydalanuvchi kiritadi.
 
 ## Maxfiylik
 
 - Yosh, bo‘y va vazn ixtiyoriy. Profilni tozalash kundalikni saqlab qoladi.
 - Health oynasida matn lokal tahlil qilinadi. Brauzer nutqni tanish uchun ruxsatdan keyin o‘z xizmatiga ovoz yuborishi mumkin. Ovozli matnni ko‘rib chiqing. Health oynasi orqali serverga faqat tasdiqlangan qatorlar, sana va ixtiyoriy izoh yuboriladi.
 - Profil va qaydlar egasining akkauntiga bog‘langan va JSON eksportiga kiradi. Eksport hamda baza nusxalarini shaxsiy saqlang.
+
+## Taom kamerasi
+
+1. Telefoningizda HTTPS orqali Health → Taomni suratga olish tugmasini bosing. AI Yordamchiga “Kamera orqali ovqat kaloriyasini hisobla” deb ham aytishingiz mumkin.
+2. Kamera ruxsatini bering. Bitta mahsulotni kadr o‘rtasiga joylab “Surat olish” tugmasini bosing.
+3. Model banan, yashil olma, apelsin, qulupnay, bodring va oq non uchun taxmin bera oladi. Natijani tekshiring. Noto‘g‘ri yoki noaniq javobda mahsulotni ro‘yxatdan tanlang. Osh uchun alohida “Osh (palov)” tugmasi bor.
+4. Porsiyani grammda yoki ko‘rsatilgan birliklarda kiriting. Taxminiy qiymat chiqadi. Faqat saqlamoqchi bo‘lsangiz tasdiqlang.
+
+Tasvir qurilmada MobileNet V1 yordamida tahlil qilinadi. Tahlil uchun surat serverga yuborilmaydi va kundalikka biriktirilmaydi. Model suratdan porsiya vazni yoki taomdagi yog‘ miqdorini aniqlamaydi. Model ishlamasa ham mahsulotni qo‘lda tanlash mumkin.

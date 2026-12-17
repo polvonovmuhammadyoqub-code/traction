@@ -1,3 +1,5 @@
+import { Camera } from "../assistant/Camera";
+import { Camera as CameraIcon } from "lucide-react";
 import { useState } from "react";
 import { DateTime } from "luxon";
 import {
@@ -55,6 +57,7 @@ export default function HealthPage() {
   const today = dateIn(zone);
   const [date, setDate] = useState(today);
   const [text, setText] = useState("");
+  const [camera, setCamera] = useState(false);
   const [draft, edit] = useState<HealthDraft>();
   const [profile, openProfile] = useState(false);
   const [shown, show] = useState(true);
@@ -191,6 +194,14 @@ export default function HealthPage() {
             <Sparkles className="text-accent" size={18} />
             <CardTitle>Mahalliy AI bilan qayd</CardTitle>
           </div>
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => setCamera(true)}
+          >
+            <CameraIcon size={16} />
+            Taomni suratga olish
+          </Button>
           <form
             className="space-y-3"
             onSubmit={(e) => {
@@ -337,6 +348,16 @@ export default function HealthPage() {
           </div>
         </Card>
       ))}
+      {camera && (
+        <Camera
+          food
+          close={() => setCamera(false)}
+          choose={(start) => {
+            setCamera(false);
+            edit({ start, date });
+          }}
+        />
+      )}
       {profile && <HealthProfile close={() => openProfile(false)} />}
       {draft && (
         <HealthEditor

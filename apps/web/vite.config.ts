@@ -47,13 +47,11 @@ export default defineConfig({
           { name: "Bugungi reja", url: "/calendar" },
         ],
         icons: [
-          ...icons
-            .slice(1)
-            .map(({ fileName, size }) => ({
-              src: "/" + fileName,
-              sizes: size + "x" + size,
-              type: "image/png",
-            })),
+          ...icons.slice(1).map(({ fileName, size }) => ({
+            src: "/" + fileName,
+            sizes: size + "x" + size,
+            type: "image/png",
+          })),
           {
             src: "/nexora-icon.svg",
             sizes: "any",
@@ -63,7 +61,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,svg,webmanifest}"],
+        globPatterns: [
+          "**/*.{js,css,html,png,svg,webmanifest}",
+          "vision/mobilenet.json",
+          "vision/weights.txt",
+        ],
         // Never cache sensitive API endpoints, financial records, documents, or private conversations
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],

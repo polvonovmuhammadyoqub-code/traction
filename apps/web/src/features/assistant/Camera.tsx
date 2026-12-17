@@ -4,9 +4,20 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { download } from "@/lib/download";
 
-export function Camera({ close }: { close: () => void }) {
+import { PhotoReview } from "../health/PhotoReview";
+import type { HealthKey } from "@shared/health";
+export function Camera({
+  close,
+  food = false,
+  choose,
+}: {
+  close: () => void;
+  food?: boolean;
+  choose: (id: HealthKey) => void;
+}) {
+  const [review, setReview] = useState(food);
   const video = useRef<HTMLVideoElement>(null);
-  const [front, flip] = useState(true);
+  const [front, flip] = useState(!food);
   const [error, fail] = useState(false);
   const [ready, setReady] = useState(false);
   const [shot, setShot] = useState<{
@@ -86,9 +97,14 @@ export function Camera({ close }: { close: () => void }) {
     );
   }
   return (
-    <Modal open title="Kamera" onClose={close}>
+    <Modal open title={review ? "Taom kamerasi" : "Kamera"} onClose={close}>
       <div className="space-y-4 text-sm">
-        <p>Kadr qurilmangizda qoladi. Faqat yorug‘lik o‘lchanadi.</p>
+        <p>
+          Kadr qurilmangizda qoladi.{" "}
+          {review
+            ? "Bitta mahsulotni kadr markaziga joylang."
+            : "Yorug‘lik o‘lchanadi."}
+        </p>
         {shot ? (
           <>
             <img
@@ -97,6 +113,13 @@ export function Camera({ close }: { close: () => void }) {
               alt="Olingan surat"
             />
             <p>{shot.light}</p>
+            {review ? (
+              <PhotoReview url={shot.url} choose={choose} />
+            ) : (
+              <Button onClick={() => setReview(true)}>
+                Taomni tahlil qilish
+              </Button>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => download(shot.blob, "nexora.jpg")}>
                 Suratni yuklab olish

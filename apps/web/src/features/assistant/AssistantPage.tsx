@@ -1,3 +1,5 @@
+import { foodPhotoRequest } from "../health/photo";
+import type { HealthKey } from "@shared/health";
 import { Camera } from "./Camera";
 import { Camera as Photo, Undo2 } from "lucide-react";
 import { Microphone, Speak } from "./Voice";
@@ -49,6 +51,8 @@ function ApprovedMemory({ id }: { id: string }) {
   );
 }
 export function AssistantPage() {
+  const [food, setFood] = useState(false);
+  const [photoFood, setPhotoFood] = useState<HealthKey>();
   const [health, setHealth] = useState("");
   const navigate = useNavigate();
   const [camera, showCamera] = useState(false);
@@ -70,7 +74,14 @@ export function AssistantPage() {
   function send(text: string) {
     text = text.trim();
     if (!text || write.isPending) return;
+    if (foodPhotoRequest(text)) {
+      setFood(true);
+      showCamera(true);
+      setInput("");
+      return;
+    }
     if (/^kamerani och[.!?]?$/i.test(text)) {
+      setFood(false);
       showCamera(true);
       setInput("");
       return;
@@ -104,18 +115,38 @@ export function AssistantPage() {
         <h2 className="flex gap-2 text-lg font-bold">
           <Bot className="text-accent" /> {t("nav.assistant")}
         </h2>
-        <Button variant="secondary" size="sm" onClick={() => showCamera(true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setFood(false);
+            showCamera(true);
+          }}
+        >
           <Photo size={16} />
           Kamera
         </Button>
       </div>
-      {camera && <Camera close={closeCamera} />}
-      {health && (
+      {camera && (
+        <Camera
+          food={food}
+          close={closeCamera}
+          choose={(id) => {
+            closeCamera();
+            setPhotoFood(id);
+          }}
+        />
+      )}
+      {(health || photoFood) && (
         <HealthEditor
-          draft={{ text: health }}
-          close={() => setHealth("")}
+          draft={photoFood ? { start: photoFood } : { text: health }}
+          close={() => {
+            setPhotoFood(undefined);
+            setHealth("");
+          }}
           saved={() => {
             setInput("");
+            setPhotoFood(undefined);
             setHealth("");
             navigate("/health");
           }}
