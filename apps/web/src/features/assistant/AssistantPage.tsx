@@ -3,7 +3,9 @@ import { Camera as Photo, Undo2 } from "lucide-react";
 import { Microphone, Speak } from "./Voice";
 import { useCollection } from "@/hooks/useLive";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { isHealthMessage } from "../health/analyze";
+import { HealthEditor } from "../health/HealthEditor";
 import { useTranslation } from "react-i18next";
 import { Send, Bot } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -47,6 +49,8 @@ function ApprovedMemory({ id }: { id: string }) {
   );
 }
 export function AssistantPage() {
+  const [health, setHealth] = useState("");
+  const navigate = useNavigate();
   const [camera, showCamera] = useState(false);
   const closeCamera = useCallback(() => showCamera(false), []);
   const { t } = useTranslation();
@@ -71,6 +75,19 @@ export function AssistantPage() {
       setInput("");
       return;
     }
+    // Health drafts are private. Keep the transcript out of chat history.
+    if (
+      /^(?:(?:hey )?(?:polvonovvs|polvonos|nexora)(?: (?:agent|eyjent))?[,! ]+)?(?:health|salomatlik|bugungi (?:health|salomatlik) tahlili|bugun nimalar yedim|bugun qancha kaloriya (?:oldim|yedim))[.!?]*$/i.test(
+        text,
+      )
+    ) {
+      navigate("/health");
+      return;
+    }
+    if (isHealthMessage(text)) {
+      setHealth(text);
+      return;
+    }
     const key =
       retry.current?.text === text ? retry.current.key : crypto.randomUUID();
     retry.current = { text, key };
@@ -93,6 +110,17 @@ export function AssistantPage() {
         </Button>
       </div>
       {camera && <Camera close={closeCamera} />}
+      {health && (
+        <HealthEditor
+          draft={{ text: health }}
+          close={() => setHealth("")}
+          saved={() => {
+            setInput("");
+            setHealth("");
+            navigate("/health");
+          }}
+        />
+      )}
       <Card className="min-h-0 flex-1 overflow-y-auto space-y-5 p-3">
         {history.isError ? (
           <Button onClick={() => history.refetch()}>Qayta yuklash</Button>
@@ -222,17 +250,19 @@ export function AssistantPage() {
         <div ref={bottom} />
       </Card>
       <div className="flex shrink-0 gap-2 overflow-x-auto [&>button]:shrink-0">
-        {["Bugungi rejam", "Haftalik hisobot", "Startaplarim"].map((text) => (
-          <Button
-            key={text}
-            size="sm"
-            variant="secondary"
-            disabled={write.isPending}
-            onClick={() => send(text)}
-          >
-            {text}
-          </Button>
-        ))}
+        {["Bugungi rejam", "Health", "Haftalik hisobot", "Startaplarim"].map(
+          (text) => (
+            <Button
+              key={text}
+              size="sm"
+              variant="secondary"
+              disabled={write.isPending}
+              onClick={() => send(text)}
+            >
+              {text}
+            </Button>
+          ),
+        )}
       </div>
       <form
         className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-2 pl-4"

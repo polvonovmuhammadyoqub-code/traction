@@ -11,6 +11,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/tasks": "nav.tasks",
   "/calendar": "nav.calendar",
   "/traction": "nav.traction",
+  "/health": "nav.health",
   "/finance": "nav.finance",
   "/startups": "nav.startups",
   "/crm": "nav.crm",

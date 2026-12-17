@@ -110,6 +110,13 @@ export async function save(
 ) {
   check(kinds.includes(kind as Kind), 404, "Unknown collection");
   const d: Data = schemas[kind as Kind].parse(input);
+  // Owner rows are read under the owning user's transaction lock.
+  if (kind === "healthProfile" && !id)
+    check(
+      !all.some((row) => row.userId === userId && row.kind === kind),
+      409,
+      "Health profile already exists",
+    );
   const byId = new Map(all.map((r) => [r.id, r]));
   if (id) {
     const old = byId.get(id);

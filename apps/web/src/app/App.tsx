@@ -15,6 +15,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
 import { Skeleton } from "@/components/ui/EmptyState";
 
+const HealthPage = lazy(() => import("@/features/health/HealthPage"));
 const DashboardPage = lazy(() =>
   import("@/features/dashboard/DashboardPage").then((m) => ({
     default: m.DashboardPage,
@@ -158,6 +159,7 @@ export function App() {
               <Route path="tasks" element={<TasksPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="traction" element={<TractionPage />} />
+              <Route path="health" element={<HealthPage />} />
               <Route path="finance" element={<FinancePage />} />
               <Route path="startups" element={<StartupsPage />} />
               <Route path="crm" element={<CrmPage />} />

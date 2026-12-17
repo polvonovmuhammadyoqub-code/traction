@@ -377,6 +377,69 @@ it("keeps disabled jobs out of the queue and supports quarterly goals", async ()
   expect(proposal.body.data.data.action.input.period).toBe("week");
 });
 
+it("isolates health entries and validates measurements on every write", async () => {
+  const meal = {
+    date: "2026-05-08",
+    items: [
+      { id: "egg", unit: "piece", qty: 2 },
+      { id: "bread", unit: "g" },
+      { id: "run", unit: "minute", qty: 30 },
+    ],
+  };
+  const res = await post("records/health", meal).expect(200);
+  expect(res.body.data.data).toEqual(meal);
+  expect(
+    (await get("records/health?from=2026-05-08&to=2026-05-08")).body.data
+      .length,
+  ).toBe(1);
+  expect((await get("records/health?from=2026-05-09")).body.data).toHaveLength(
+    0,
+  );
+  for (const items of [
+    [],
+    [{ id: "egg", unit: "minute", qty: 1 }],
+    [{ id: "apple", unit: "piece", qty: -1 }],
+    [{ id: "water", unit: "ml", qty: 100, calories: 999 }],
+    [{ id: "missing", unit: "g", qty: 1 }],
+  ]) {
+    await post("records/health", { ...meal, items }).expect(400);
+  }
+  const other = await db.user.create({
+    data: {
+      name: "Health fixture",
+      email: randomUUID() + "@example.invalid",
+      passwordHash: "disabled",
+    },
+  });
+  try {
+    const hidden = await db.recordItem.create({
+      data: { kind: "health", userId: other.id, data: meal },
+    });
+    const url = base + "records/health/" + hidden.id;
+    await get("records/health/" + hidden.id).expect(404);
+    await api.put(url).set("Authorization", bearer).send(meal).expect(404);
+    await api.delete(url).set("Authorization", bearer).expect(404);
+    expect((await get("records/health")).body.data).toHaveLength(1);
+  } finally {
+    await db.user.delete({ where: { id: other.id } });
+  }
+  const edited = await api
+    .put(base + "records/health/" + res.body.data.id)
+    .set("Authorization", bearer)
+    .send({ ...meal, items: [{ id: "plov", unit: "g", qty: 250 }] })
+    .expect(200);
+  expect(edited.body.data.data.items[0].qty).toBe(250);
+});
+it("keeps one optional private health profile per owner", async () => {
+  await post("records/healthProfile", { age: 0 }).expect(400);
+  await post("records/healthProfile", {}).expect(400);
+  const result = await Promise.all([
+    post("records/healthProfile", { heightCm: 158 }),
+    post("records/healthProfile", { heightCm: 159 }),
+  ]);
+  expect(result.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect((await get("records/healthProfile")).body.data).toHaveLength(1);
+});
 it("exports records and cascades confirmed account deletion", async () => {
   await post("records/journal", {
     title: "Example",

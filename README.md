@@ -1,6 +1,6 @@
 ﻿# NEXORA OS
 
-[O‘zbekcha qo‘llanma · kompyuter va iPhone 13 Pro](docs/IPHONE.md)
+[O‘zbekcha qo‘llanma · kompyuter va iPhone 13 Pro](docs/IPHONE.md) · [Health kundaligi](docs/HEALTH.md)
 
 Private personal planner with a React web app, accounting, a local Uzbek command interpreter and scheduled reminders. Built with Node.js 24, TypeScript, Express, PostgreSQL 17, Prisma, Zod and Vitest.
 

@@ -9,6 +9,7 @@ import {
   Calendar,
   Target,
   Wallet,
+  HeartPulse,
   Rocket,
   Users,
   GraduationCap,
@@ -52,6 +53,7 @@ export const NAV_SECTIONS: { titleKey: string; items: NavItem[] }[] = [
   {
     titleKey: "nav.sections.management",
     items: [
+      { to: "/health", labelKey: "nav.health", icon: HeartPulse },
       { to: "/finance", labelKey: "nav.finance", icon: Wallet },
       { to: "/startups", labelKey: "nav.startups", icon: Rocket },
       { to: "/crm", labelKey: "nav.crm", icon: Users },

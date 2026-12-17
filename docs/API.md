@@ -36,6 +36,7 @@ GET and POST /records/{kind} list and create. GET, PUT and DELETE /records/{kind
 |Startup|projects, roadmaps, customers, meetings, permissions, milestones and project-linked transactions|
 |Education|subjects, homework, exams, courses, competitions, study, learning|
 |Memory|preferences, notes, ideas, journal|
+|Health|health (dated logs), healthProfile (one optional profile per owner)|
 |Automation and agent|jobs, notifications, chat|
 
 Lists accept page starting at 1, limit from 1 to 100 (default 25), q for case-insensitive JSON search, projectId, accountId, categoryId and inclusive from/to filters on the date field. Results are newest first.
@@ -96,3 +97,12 @@ Schedule slots include the record title and kind. Slot times are clipped to the 
 - Haftalik maqsad: Yangi dars proposes a goal. Commands can start with Polvonovvs Agent or Nexora.
 - Xotira: Rang returns only the matching preference ID when exactly one approved entry matches. Recheck approval before rendering the value.
 - Kamerani och is handled entirely in the web client.
+
+## Health diary
+
+The web page /health is separate from the API readiness probes. The web app interprets Health drafts on the client and waits for confirmation before submitting structured records.
+
+- GET /records/health accepts from and to as inclusive local dates. POST a date, items array and optional note. At least one item or a nonempty note is required. Example payload is `{"date":"2026-03-15","items":[{"id":"egg","qty":2,"unit":"piece"},{"id":"run","qty":30,"unit":"minute"}]}`.
+- Each item has a catalog ID and one of its allowed units. Amounts must be positive. A missing food amount is left uncounted. Activities need minutes and water needs milliliters. Energy estimates are derived from the catalog on the device. The API rejects client-supplied calorie totals.
+- POST /records/healthProfile accepts any nonempty subset of age, heightCm and weightKg. A duplicate returns 409. Use the existing record ID for updates. Deleting the profile preserves the diary.
+- Both kinds use the authenticated records API, the existing user lock and the same private JSON export. The application does not add field-level encryption. See the [Health guide](HEALTH.md) for units, privacy, sources and limitations.

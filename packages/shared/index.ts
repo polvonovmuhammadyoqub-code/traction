@@ -1,4 +1,5 @@
-﻿import { z } from "zod";
+﻿import { healthItem } from "./health";
+import { z } from "zod";
 export const id = z.uuid(),
   date = z.iso.date(),
   instant = z.iso.datetime(),
@@ -61,6 +62,26 @@ const goal = {
 };
 const obj = z.strictObject;
 export const schemas = {
+  health: obj({
+    date,
+    items: z.array(healthItem).max(20),
+    note: safe.pipe(z.string().max(600)).optional(),
+  }).refine(
+    (entry) => entry.items.length > 0 || !!entry.note,
+    "Empty health log",
+  ),
+  healthProfile: obj({
+    title: z.literal("Health").default("Health"),
+    age: z.int().min(1).max(130).optional(),
+    heightCm: z.number().positive().max(300).optional(),
+    weightKg: z.number().positive().max(700).optional(),
+  }).refine(
+    (p) =>
+      p.age !== undefined ||
+      p.heightCm !== undefined ||
+      p.weightKg !== undefined,
+    "Empty health profile",
+  ),
   accounts: obj({ title, currency, type: z.enum(["wallet", "bank", "cash"]) }),
   categories: obj({ title }),
   transactions: obj({ ...tx, type: z.enum(["income", "expense"]), date }),
