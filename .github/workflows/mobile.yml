@@ -3,6 +3,28 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  hosting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the free web service against Render's public schema
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 30 https://render.com/schema/render.yaml.json -o "$RUNNER_TEMP/schema.json"
+          python -m pip install --quiet 'jsonschema>=4.20,<5' 'PyYAML>=6,<7'
+          python - <<'PY'
+          import json, jsonschema, os, yaml
+          config = yaml.safe_load(open('render.yaml'))
+          schema = json.load(open(os.environ['RUNNER_TEMP'] + '/schema.json'))
+          jsonschema.validate(config, schema)
+          assert set(config) == {'services'}
+          service, = config['services']
+          assert service['plan'] == 'free' and service['type'] == 'web'
+          settings = {v['key']: v for v in service['envVars']}
+          assert settings['REGISTRATION_MODE']['value'] == 'closed'
+          for key in ('OWNER_EMAIL', 'OWNER_PASSWORD', 'DATABASE_URL'):
+              assert settings[key] == {'key': key, 'sync': False}
+          PY
   mobile:
     runs-on: ubuntu-latest
     timeout-minutes: 15
