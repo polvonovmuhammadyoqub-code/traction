@@ -1,0 +1,101 @@
+{
+  "app": {
+    "name": "NEXORA OS",
+    "slogan": "Hayotingiz. Maqsadlaringiz. Bitta aqlli tizim."
+  },
+  "nav": {
+    "sections": {
+      "workspace": "ISH MAYDONI",
+      "management": "BOSHQARUV",
+      "knowledge": "BILIMLAR",
+      "system": "TIZIM"
+    },
+    "overview": "Umumiy ko‘rinish",
+    "assistant": "AI Yordamchi",
+    "tasks": "Vazifalar",
+    "calendar": "Taqvim",
+    "traction": "Traction",
+    "health": "Health",
+    "finance": "Moliya",
+    "startups": "Startaplar",
+    "crm": "CRM",
+    "education": "Ta’lim",
+    "opportunities": "Imkoniyatlar",
+    "notes": "Qaydlar",
+    "documents": "Hujjatlar",
+    "memory": "Xotira",
+    "analytics": "Tahlil",
+    "automations": "Avtomatlashtirish",
+    "integrations": "Integratsiyalar",
+    "settings": "Sozlamalar"
+  },
+  "mobileNav": {
+    "home": "Bosh sahifa",
+    "plan": "Reja",
+    "ai": "Nexora AI",
+    "finance": "Moliya",
+    "menu": "Menyu"
+  },
+  "topbar": {
+    "searchPlaceholder": "Qidirish yoki buyruq berish...",
+    "quickCreate": "Tez yaratish",
+    "notifications": "Bildirishnomalar",
+    "noNotifications": "Yangi bildirishnomalar yo‘q",
+    "online": "Ulangan",
+    "offline": "Oflayn",
+    "demoMode": "Demo rejim"
+  },
+  "greetings": {
+    "morning": "Xayrli tong",
+    "afternoon": "Xayrli kun",
+    "evening": "Xayrli kech"
+  },
+  "dashboard": {
+    "commandPlaceholder": "Nexora, bugun nimalar qilishim kerak?",
+    "metrics": {
+      "balance": "Joriy balans",
+      "income": "Oylik daromad",
+      "expenses": "Oylik xarajat",
+      "tasks": "Vazifalar bajarilishi",
+      "goals": "Faol maqsadlar",
+      "deadlines": "Yaqin muddatlar"
+    },
+    "widgets": {
+      "todaySchedule": "Bugungi jadval",
+      "priorityTasks": "Muhim vazifalar",
+      "financialOverview": "Moliyaviy ko‘rinish",
+      "goalProgress": "Maqsadlar jarayoni",
+      "activeStartups": "Faol startaplar",
+      "aiBriefing": "AI kunlik xulosasi"
+    }
+  },
+  "common": {
+    "save": "Saqlash",
+    "cancel": "Bekor qilish",
+    "delete": "O‘chirish",
+    "edit": "Tahrirlash",
+    "create": "Yaratish",
+    "confirm": "Tasdiqlash",
+    "close": "Yopish",
+    "search": "Qidirish",
+    "filter": "Filtr",
+    "loading": "Yuklanmoqda...",
+    "empty": "Ma’lumot topilmadi",
+    "error": "Xatolik yuz berdi",
+    "retry": "Qayta urinish",
+    "back": "Orqaga",
+    "next": "Keyingi",
+    "skip": "O‘tkazib yuborish",
+    "finish": "Tugatish"
+  },
+  "auth": {
+    "login": "Tizimga kirish",
+    "register": "Ro‘yxatdan o‘tish",
+    "email": "Elektron pochta",
+    "password": "Parol",
+    "name": "Ism",
+    "logout": "Chiqish",
+    "demoLogin": "Demo rejimda ko‘rish",
+    "welcomeBack": "NEXORA OS ga xush kelibsiz"
+  }
+}

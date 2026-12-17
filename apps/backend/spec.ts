@@ -1,6 +1,9 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { z } from "zod";
 import {
+  fileInfo,
+  fileMeta,
+  upload,
   login,
   register,
   refresh,
@@ -78,6 +81,12 @@ function result(path: string, method: string) {
         }),
       ),
     );
+  if (path === "documents")
+    return schema(method === "get" ? z.array(fileInfo) : fileInfo);
+  if (path === "documents/{id}")
+    return schema(
+      method === "get" ? fileInfo.extend({ base64: z.string() }) : fileInfo,
+    );
   if (path === "import") return schema(z.object({ count: z.int() }));
   if (
     path === "records/chat" ||
@@ -108,6 +117,13 @@ function add(
     name,
     schema: schema(v),
   })) as unknown[];
+  if (path === "agent")
+    parameters.push({
+      in: "header",
+      name: "Idempotency-Key",
+      required: false,
+      schema: schema(id),
+    });
   if (path.includes("{id}"))
     parameters.push({
       in: "path",
@@ -161,8 +177,14 @@ add("activity", "get", undefined, { ...paging, target: id });
 add("reports", "get", undefined, { period, date, projectId: id });
 add("schedule", "get", undefined, { date });
 add("import", "post", z.object({ csv: z.string() }));
+add("documents");
+add("documents", "post", upload);
+add("documents/{id}");
+add("documents/{id}", "put", fileMeta);
+add("documents/{id}", "delete");
 add("agent", "post", message);
 add("agent/{id}/confirm", "post");
+add("agent/{id}/undo", "post", z.strictObject({ recordId: id }));
 for (const kind of readable) {
   const path = "records/" + kind;
   add(path, "get", undefined, {

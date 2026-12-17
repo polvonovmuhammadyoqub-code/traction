@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+
+  --color-bg: var(--nexora-bg);
+  --color-sidebar: var(--nexora-sidebar);
+  --color-surface: var(--nexora-surface);
+  --color-elevated: var(--nexora-elevated);
+  --color-border: var(--nexora-border);
+  --color-accent: var(--nexora-accent);
+  --color-accent-hover: var(--nexora-accent-hover);
+  --color-accent-secondary: var(--nexora-accent-secondary);
+  --color-success: var(--nexora-success);
+  --color-warning: var(--nexora-warning);
+  --color-danger: var(--nexora-danger);
+  --color-text-primary: var(--nexora-text-primary);
+  --color-text-secondary: var(--nexora-text-secondary);
+  --color-text-muted: var(--nexora-text-muted);
+}
+
+:root,
+.dark {
+  --nexora-bg: #090b10;
+  --nexora-sidebar: #0d1017;
+  --nexora-surface: #121620;
+  --nexora-elevated: #191e2a;
+  --nexora-border: #252b38;
+  --nexora-accent: #7c6cff;
+  --nexora-accent-hover: #6b5ae8;
+  --nexora-accent-secondary: #38bdf8;
+  --nexora-success: #22c55e;
+  --nexora-warning: #f59e0b;
+  --nexora-danger: #ef4444;
+  --nexora-text-primary: #f8fafc;
+  --nexora-text-secondary: #94a3b8;
+  --nexora-text-muted: #8491a6;
+  color-scheme: dark;
+}
+
+.light {
+  --nexora-bg: #f7f8fc;
+  --nexora-sidebar: #ffffff;
+  --nexora-surface: #ffffff;
+  --nexora-elevated: #f1f5f9;
+  --nexora-border: #e5e7eb;
+  --nexora-accent: #6d5df4;
+  --nexora-accent-hover: #5b4be0;
+  --nexora-accent-secondary: #0284c7;
+  --nexora-success: #16a34a;
+  --nexora-warning: #d97706;
+  --nexora-danger: #dc2626;
+  --nexora-text-primary: #111827;
+  --nexora-text-secondary: #64748b;
+  --nexora-text-muted: #6b7280;
+  color-scheme: light;
+}
+
+@layer base {
+  * {
+    border-color: var(--nexora-border);
+  }
+
+  body {
+    background-color: var(--nexora-bg);
+    color: var(--nexora-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--nexora-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--nexora-border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--nexora-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.editor label,
+.editor > label {
+  font-size: 0.85rem;
+  color: var(--nexora-text-secondary);
+  min-width: 0;
+}
+.editor label > span {
+  font-weight: 500;
+}
+.editor :is(input:not([type="checkbox"]), select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--nexora-border);
+  padding: 10px 12px;
+  background: var(--nexora-bg);
+  color: var(--nexora-text-primary);
+  font-size: 0.9rem;
+}
+.editor label :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.editor input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--nexora-accent);
+}
+progress {
+  accent-color: var(--nexora-accent);
+}
+progress::-webkit-progress-bar {
+  background: var(--nexora-elevated);
+  border-radius: 10px;
+}
+progress::-webkit-progress-value {
+  background: var(--nexora-accent);
+  border-radius: 10px;
+}
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+dialog::backdrop {
+  background: rgb(0 0 0/0.68);
+}
+/* Keep focused inputs and controls clear of the sticky header and bottom tabs. */
+html {
+  scroll-padding-top: 4rem;
+}
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 767px) {
+  input:not([type="checkbox"]),
+  select,
+  textarea,
+  .editor :is(input:not([type="checkbox"]), select, textarea) {
+    font-size: 16px;
+  }
+  button:not([disabled]) {
+    min-height: 40px;
+  }
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    min-height: 44px;
+  }
+  main {
+    overflow-wrap: anywhere;
+  }
+}

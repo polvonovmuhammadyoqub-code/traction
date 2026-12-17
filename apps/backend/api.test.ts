@@ -1,3 +1,4 @@
+import { ensureOwner } from "./owner";
 import { it, expect, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
@@ -18,6 +19,15 @@ const get = (path: string) => api.get(base + path).set("Authorization", bearer);
 beforeAll(async () => {
   if (process.env.TEST_DATABASE !== "true" || (await db.user.count()))
     throw Error("Set TEST_DATABASE=true with an empty test database");
+  const previousMode = process.env.REGISTRATION_MODE;
+  try {
+    process.env.REGISTRATION_MODE = "closed";
+    await api.post(base + "auth/register").send({ email, password, name: "Test" }).expect(403);
+    expect(await db.user.count()).toBe(0);
+  } finally {
+    if (previousMode === undefined) delete process.env.REGISTRATION_MODE;
+    else process.env.REGISTRATION_MODE = previousMode;
+  }
   const r = await api
     .post(base + "auth/register")
     .send({ email, password, name: "Test" })
@@ -34,6 +44,12 @@ it("protects profile, closes signup and supports login", async () => {
   await post("auth/register", { email, password, name: "Second" }).expect(403);
   await post("auth/login", { email, password }).expect(200);
   expect((await get("me")).body.data.passwordHash).toBeUndefined();
+});
+it("never replaces the owner or resets their password on restart", async () => {
+  await ensureOwner(email, randomUUID());
+  await expect(ensureOwner("other@example.invalid", randomUUID())).rejects.toThrow("Owner mismatch");
+  await post("auth/login", { email, password }).expect(200);
+  expect(await db.user.count()).toBe(1);
 });
 it("scopes records to owner", async () => {
   const other = await db.user.create({
@@ -186,6 +202,259 @@ it("links projects and education and restricts deletion", async () => {
     .delete(base + "records/subjects/" + subjectId)
     .set("Authorization", bearer)
     .expect(409);
+});
+it("previews Uzbek expenses and commits only once", async () => {
+  const ask = async (text: string) =>
+    (await post("agent", { text }).expect(200)).body.data;
+  const text = "Transportga 25,5 ming so‘m ketdi.";
+  expect((await ask(text)).data.action.help).toBeTruthy();
+  const account = { title: "Naqd", currency: "UZS", type: "cash" };
+  await post("records/accounts", account).expect(200);
+  const spoken = await ask("Transportga yigirma besh ming so‘m ketdi");
+  expect(spoken.data.action.input.amount).toBe("25000");
+  const chat = await ask(text);
+  expect(chat.data.action.input).toMatchObject({
+    amount: "25500",
+    title: "Transport",
+    type: "expense",
+  });
+  const path = "agent/" + chat.id + "/confirm";
+  const results = await Promise.all([post(path, {}), post(path, {})]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  await post("records/accounts", { ...account, title: "Uy" }).expect(200);
+  expect((await ask(text)).data.action.kind).toBeUndefined();
+});
+it("previews and confirms a local event, then warns of overlap", async () => {
+  const ask = async (text: string) =>
+    (await post("agent", { text }).expect(200)).body.data;
+  const text = "Ertaga soat 15:00 da uchrashuv";
+  const event = await ask(text);
+  expect(event.data.action.input.start).toContain("T10:00:00");
+  await post("agent/" + event.id + "/confirm", {}).expect(200);
+  expect((await ask(text)).data.action.conflict).toBe(true);
+  const plan = await ask("Ertangi rejam");
+  expect(plan.data.action.reply).toContain("15:00 uchrashuv");
+  await post("agent/" + plan.id + "/confirm", {}).expect(409);
+});
+it("handles Uzbek reports and rejects unclear or invalid commands", async () => {
+  const action = async (text: string) =>
+    (await post("agent", { text }).expect(200)).body.data.data.action;
+  expect((await action("Bu oy qancha pul sarfladim?")).report).toBeTruthy();
+  expect((await action("Vazifa: Kitob o‘qish")).input.title).toBe(
+    "Kitob o‘qish",
+  );
+  expect((await action("Yangi loyiha Atlas")).kind).toBe("projects");
+  for (const text of [
+    "Ertaga soat 25:15 da test",
+    "100 oldim",
+    "Ha",
+    "Bugun 50 ming sarflamadim",
+  ])
+    expect((await action(text)).help).toBeTruthy();
+});
+it("deduplicates mobile retries, rejects key conflicts and undoes once", async () => {
+  const key = randomUUID();
+  const call = (text: string) =>
+    post("agent", { text }).set("Idempotency-Key", key);
+  const [a, b] = await Promise.all([call("Qayd: Sinov"), call("Qayd: Sinov")]);
+  expect(a.body.data.id).toBe(b.body.data.id);
+  await call("Vazifa: Boshqa").expect(409);
+  const path = "agent/" + a.body.data.id;
+  const result = (await post(path + "/confirm", {}).expect(200)).body.data;
+  await post(path + "/undo", { recordId: randomUUID() }).expect(409);
+  await post(path + "/undo", { recordId: result.id }).expect(200);
+  await get("records/notes/" + result.id).expect(404);
+  await post(path + "/undo", { recordId: result.id }).expect(409);
+  await post(path + "/confirm", {}).expect(409);
+});
+it("protects edited projects and summarizes project work", async () => {
+  const chat = (await post("agent", { text: "Yangi loyiha Sinov" })).body.data;
+  const path = "agent/" + chat.id;
+  const project = (await post(path + "/confirm", {})).body.data;
+  await api
+    .put(base + "records/projects/" + project.id)
+    .set("Authorization", bearer)
+    .send({ title: "Yangilangan" })
+    .expect(200);
+  await post(path + "/undo", { recordId: project.id }).expect(409);
+  await post("records/tasks", { title: "Demo", projectId: project.id }).expect(
+    200,
+  );
+  const answer = (await post("agent", { text: "Startaplarimni ko‘rsat" })).body
+    .data;
+  expect(answer.data.action.projects).toContainEqual(
+    expect.objectContaining({ id: project.id, open: 1 }),
+  );
+});
+it("isolates documents, metadata, archive and downloads", async () => {
+  const base64 = Buffer.from("%PDF-1.4\n% synthetic sample\n%%EOF").toString(
+    "base64",
+  );
+  const body = {
+    title: "Example",
+    category: "Test",
+    mime: "application/pdf",
+    base64,
+  };
+  await api
+    .post(base + "documents")
+    .send(body)
+    .expect(401);
+  await post("documents", { ...body, title: "../path" }).expect(400);
+  await post("documents", { ...body, mime: "image/png" }).expect(400);
+  const item = (await post("documents", body).expect(200)).body.data;
+  const path = "documents/" + item.id;
+  expect(item.base64).toBeUndefined();
+  expect((await get(path)).body.data.base64).toBe(base64);
+  expect((await get("documents")).body.data[0].content).toBeUndefined();
+  await api
+    .put(base + path)
+    .set("Authorization", bearer)
+    .send({
+      title: "Archived",
+      category: "Demo",
+      archived: true,
+      tags: ["test"],
+    })
+    .expect(200);
+  expect((await get("export")).body.data.documents[0].archived).toBe(true);
+  await api
+    .delete(base + path)
+    .set("Authorization", bearer)
+    .expect(200);
+  await get(path).expect(404);
+});
+it("hides files owned by another user", async () => {
+  const owner = await db.user.create({
+    data: {
+      email: randomUUID() + "@example.invalid",
+      passwordHash: "disabled",
+      name: "Other",
+    },
+  });
+  try {
+    const d = await db.document.create({
+      data: {
+        userId: owner.id,
+        title: "Other",
+        category: "Demo",
+        content: Buffer.from("sample"),
+        size: 6,
+        mime: "application/pdf",
+      },
+    });
+    const path = "documents/" + d.id;
+    await get(path).expect(404);
+    await api
+      .delete(base + path)
+      .set("Authorization", bearer)
+      .expect(404);
+    await api
+      .put(base + path)
+      .set("Authorization", bearer)
+      .send({ title: "Demo", category: "Test" })
+      .expect(404);
+    expect((await get("documents")).body.data).toEqual([]);
+  } finally {
+    await db.user.delete({ where: { id: owner.id } });
+  }
+});
+it("looks up only explicitly approved preferences without copying the value to chat", async () => {
+  const ask = async () =>
+    (await post("agent", { text: "Xotira: Rang" })).body.data.data.action;
+  const record = (
+    await post("records/preferences", { title: "Rang", value: "Sariq" })
+  ).body.data;
+  expect((await ask()).memoryId).toBeUndefined();
+  await api
+    .put(base + "records/preferences/" + record.id)
+    .set("Authorization", bearer)
+    .send({ ...record.data, approved: true })
+    .expect(200);
+  const reply = await ask();
+  expect(reply.memoryId).toBe(record.id);
+  expect(JSON.stringify(reply)).not.toContain("Sariq");
+});
+it("keeps disabled jobs out of the queue and supports quarterly goals", async () => {
+  const paused = await post("records/jobs", {
+    title: "Paused",
+    next: "2025-01-01T10:00:00Z",
+    type: "weekly",
+    repeat: "week",
+    enabled: false,
+  }).expect(200);
+  expect(paused.body.data.due).toBeNull();
+  await post("records/goals", { title: "Spring", period: "quarter" }).expect(
+    200,
+  );
+  const proposal = await post("agent", {
+    text: "Nexora, haftalik maqsad: Sinov",
+  }).expect(200);
+  expect(proposal.body.data.data.action.input.period).toBe("week");
+});
+
+it("isolates health entries and validates measurements on every write", async () => {
+  const meal = {
+    date: "2026-05-08",
+    items: [
+      { id: "egg", unit: "piece", qty: 2 },
+      { id: "bread", unit: "g" },
+      { id: "run", unit: "minute", qty: 30 },
+    ],
+  };
+  const res = await post("records/health", meal).expect(200);
+  expect(res.body.data.data).toEqual(meal);
+  expect(
+    (await get("records/health?from=2026-05-08&to=2026-05-08")).body.data
+      .length,
+  ).toBe(1);
+  expect((await get("records/health?from=2026-05-09")).body.data).toHaveLength(
+    0,
+  );
+  for (const items of [
+    [],
+    [{ id: "egg", unit: "minute", qty: 1 }],
+    [{ id: "apple", unit: "piece", qty: -1 }],
+    [{ id: "water", unit: "ml", qty: 100, calories: 999 }],
+    [{ id: "missing", unit: "g", qty: 1 }],
+  ]) {
+    await post("records/health", { ...meal, items }).expect(400);
+  }
+  const other = await db.user.create({
+    data: {
+      name: "Health fixture",
+      email: randomUUID() + "@example.invalid",
+      passwordHash: "disabled",
+    },
+  });
+  try {
+    const hidden = await db.recordItem.create({
+      data: { kind: "health", userId: other.id, data: meal },
+    });
+    const url = base + "records/health/" + hidden.id;
+    await get("records/health/" + hidden.id).expect(404);
+    await api.put(url).set("Authorization", bearer).send(meal).expect(404);
+    await api.delete(url).set("Authorization", bearer).expect(404);
+    expect((await get("records/health")).body.data).toHaveLength(1);
+  } finally {
+    await db.user.delete({ where: { id: other.id } });
+  }
+  const edited = await api
+    .put(base + "records/health/" + res.body.data.id)
+    .set("Authorization", bearer)
+    .send({ ...meal, items: [{ id: "plov", unit: "g", qty: 250 }] })
+    .expect(200);
+  expect(edited.body.data.data.items[0].qty).toBe(250);
+});
+it("keeps one optional private health profile per owner", async () => {
+  await post("records/healthProfile", { age: 0 }).expect(400);
+  await post("records/healthProfile", {}).expect(400);
+  const result = await Promise.all([
+    post("records/healthProfile", { heightCm: 158 }),
+    post("records/healthProfile", { heightCm: 159 }),
+  ]);
+  expect(result.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect((await get("records/healthProfile")).body.data).toHaveLength(1);
 });
 it("exports records and cascades confirmed account deletion", async () => {
   await post("records/journal", {

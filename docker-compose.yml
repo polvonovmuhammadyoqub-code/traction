@@ -20,6 +20,7 @@ services:
       HOST: 0.0.0.0
       DATABASE_URL: postgresql://nexora:${POSTGRES_PASSWORD}@db:5432/nexora
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-local}
       SINGLE_USER: ${SINGLE_USER:-true}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
     ports:

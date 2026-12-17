@@ -14,3 +14,26 @@ it("rejects unknown secret fields and card-like notes", () => {
     schemas.notes.safeParse({ title: "0000 0000 0000 0000" }).success,
   ).toBe(false);
 });
+import { telegramDemo } from "./telegram-demo";
+import { spokenAmount } from "./speech";
+it("recognizes spoken Uzbek amounts without altering ambiguous text", () => {
+  expect(spokenAmount("transportga yigirma besh ming so'm ketdi")).toBe(
+    "transportga 25 ming so'm ketdi",
+  );
+  expect(spokenAmount("ikki yuz o'ttiz uch dollar topdim")).toBe(
+    "233 dollar topdim",
+  );
+  expect(spokenAmount("besh olti ming ketdi")).toBe("besh olti ming ketdi");
+});
+it("isolates simulated drafts, confirms once, never sends and clears on revoke", () => {
+  const a = telegramDemo(),
+    b = telegramDemo();
+  const [message] = a.sync();
+  const draft = a.draft(message.id, "Demo javob");
+  expect(() => b.confirm(draft.id)).toThrow();
+  expect(a.confirm(draft.id)).toMatchObject({ sent: false, simulated: true });
+  expect(() => a.confirm(draft.id)).toThrow();
+  a.revoke();
+  expect(a.status().history).toEqual([]);
+  expect(() => a.sync()).toThrow();
+});
