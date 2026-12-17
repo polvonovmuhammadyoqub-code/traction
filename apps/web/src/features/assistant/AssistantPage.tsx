@@ -2,7 +2,7 @@ import { foodPhotoRequest } from "../health/photo";
 import type { HealthKey } from "@shared/health";
 import { Camera } from "./Camera";
 import { Camera as Photo, Undo2 } from "lucide-react";
-import { Microphone, Speak } from "./Voice";
+import { Microphone, Speak, VoiceSettings } from "./Voice";
 import { useCollection } from "@/hooks/useLive";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -115,6 +115,7 @@ export function AssistantPage() {
         <h2 className="flex gap-2 text-lg font-bold">
           <Bot className="text-accent" /> {t("nav.assistant")}
         </h2>
+        <VoiceSettings />
         <Button
           variant="secondary"
           size="sm"
