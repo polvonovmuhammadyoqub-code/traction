@@ -20,3 +20,4 @@ jobs:
           npx playwright install --with-deps chromium webkit
           python3 -m http.server 8080 --directory dist &
           node smoke.mjs
+          READER_LIVE=1 node smoke.mjs
