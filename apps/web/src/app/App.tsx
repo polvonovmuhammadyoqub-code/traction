@@ -177,10 +177,11 @@ export function App() {
       </BrowserRouter>
       <Toaster
         theme={theme}
-        position="bottom-right"
-        offset={{ bottom: 84 }}
-        mobileOffset={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
-        duration={2600}
+        position="top-right"
+        offset={{ top: 64 }}
+        mobileOffset={{ top: "calc(4rem + env(safe-area-inset-top))" }}
+        visibleToasts={1}
+        duration={2000}
         richColors
       />
     </QueryClientProvider>

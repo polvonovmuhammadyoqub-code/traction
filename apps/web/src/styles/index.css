@@ -158,6 +158,15 @@ summary {
 dialog::backdrop {
   background: rgb(0 0 0/0.68);
 }
+/* Keep focused inputs and controls clear of the sticky header and bottom tabs. */
+html {
+  scroll-padding-top: 4rem;
+}
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 767px) {
   input:not([type="checkbox"]),
   select,
