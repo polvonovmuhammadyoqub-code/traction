@@ -37,3 +37,40 @@ it("isolates simulated drafts, confirms once, never sends and clears on revoke",
   expect(a.status().history).toEqual([]);
   expect(() => a.sync()).toThrow();
 });
+
+import { DateTime } from "luxon";
+import { askGeminiSafe, getGeminiModel, isGeminiConfigured } from "./gemini";
+import { uzbekWithGemini } from "./uzbek";
+
+it("initializes Gemini lazily and falls back safely when unconfigured", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  const prevModel = process.env.GEMINI_MODEL;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_MODEL;
+
+    expect(isGeminiConfigured()).toBe(false);
+    expect(getGeminiModel()).toBe("gemini-3.5-flash-lite");
+    expect(await askGeminiSafe("Salom")).toBeNull();
+
+    process.env.GEMINI_MODEL = "gemini-2.5-flash";
+    expect(getGeminiModel()).toBe("gemini-2.5-flash");
+
+    const now = DateTime.fromISO("2026-01-10T10:00:00", {
+      zone: "Asia/Tashkent",
+    });
+    const deterministic = await uzbekWithGemini("Vazifa: Test", now, []);
+    expect(deterministic).toMatchObject({
+      kind: "tasks",
+      input: { title: "Test" },
+    });
+
+    const fallback = await uzbekWithGemini("Salom, yordam kerak", now, []);
+    expect("help" in fallback && fallback.help).toBeTruthy();
+  } finally {
+    if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevKey;
+    if (prevModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = prevModel;
+  }
+});

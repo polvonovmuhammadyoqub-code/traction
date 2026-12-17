@@ -3,6 +3,10 @@ import type { RecordItem } from "@prisma/client";
 import { DateTime } from "luxon";
 import { schemas } from "../../packages/shared";
 import { data, report, schedule } from "./domain";
+import { askGeminiSafe } from "./gemini";
+
+const DEFAULT_HELP =
+  "Masalan, Bugungi rejam, Haftalik hisobot, Vazifa: Kitob o‘qish, Ertaga soat 15:00 da uchrashuv. task, goal, progress, income, expense, report";
 
 const days = { ertangi: 1, bugun: 0, ertaga: 1, indinga: 2, kecha: -1 };
 const periods = {
@@ -296,6 +300,53 @@ export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
     };
   }
   return {
-    help: "Masalan, Bugungi rejam, Haftalik hisobot, Vazifa: Kitob o‘qish, Ertaga soat 15:00 da uchrashuv. task, goal, progress, income, expense, report",
+    help: DEFAULT_HELP,
   };
+}
+
+function buildUserContext(now: DateTime, records: RecordItem[]): string {
+  const projects = records
+    .filter((r) => r.kind === "projects")
+    .slice(0, 5)
+    .map((r) => data(r).title)
+    .filter(Boolean);
+  const openTasks = records
+    .filter((r) => r.kind === "tasks" && !data(r).done)
+    .slice(0, 5)
+    .map((r) => data(r).title)
+    .filter(Boolean);
+
+  return [
+    `Bugungi sana: ${now.toISODate() ?? ""}`,
+    `Faol loyihalar (${projects.length}): ${projects.join(", ") || "yo‘q"}`,
+    `Ochiq vazifalar (${openTasks.length}): ${openTasks.join(", ") || "yo‘q"}`,
+  ].join("\n");
+}
+
+const UZBEK_SYSTEM_INSTRUCTION =
+  "Sen NEXORA OS shaxsiy yordamchisisiz. Foydalanuvchiga o‘zbek tilida (lotin yozuvida) qisqa, aniq va foydali javob ber. " +
+  "Agar foydalanuvchi vazifa, qayd, uchrashuv yoki hisobot yaratmoqchi bo‘lsa, qisqacha buyruq namunasini ham eslatib o‘t " +
+  "(masalan: 'Vazifa: ...', 'Qayd: ...', 'Bugungi rejam', 'Haftalik hisobot'). " +
+  "Faqat berilgan kontekstga tayan, yo‘q ma'lumotni to‘qib chiqarma.";
+
+/**
+ * Runs deterministic Uzbek command parsing first, and falls back to Gemini
+ * for general conversational queries when configured.
+ */
+export async function uzbekWithGemini(
+  text: string,
+  now: DateTime,
+  records: RecordItem[],
+) {
+  const local = uzbek(text, now, records);
+  if (!("help" in local) || local.help !== DEFAULT_HELP) {
+    return local;
+  }
+
+  const prompt = `${buildUserContext(now, records)}\n\nFoydalanuvchi xabari: ${text}`;
+  const reply = await askGeminiSafe(prompt, {
+    systemInstruction: UZBEK_SYSTEM_INSTRUCTION,
+  });
+
+  return reply ? { reply, source: "gemini" as const } : local;
 }

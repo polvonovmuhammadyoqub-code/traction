@@ -5,7 +5,7 @@ import {
   deleteDocument,
   downloadDocument,
 } from "./documents";
-import { uzbek } from "./uzbek";
+import { uzbekWithGemini } from "./uzbek";
 import express, { ErrorRequestHandler, Request } from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -355,7 +355,7 @@ route("post", "/agent", async (t, userId, r) => {
         date: day.toISODate(),
       }),
     };
-  else action = uzbek(text, day, await rows(t, userId));
+  else action = await uzbekWithGemini(text, day, await rows(t, userId));
   return t.recordItem.create({
     data: {
       userId,
