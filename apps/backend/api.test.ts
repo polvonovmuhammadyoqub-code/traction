@@ -194,6 +194,8 @@ it("previews Uzbek expenses and commits only once", async () => {
   expect((await ask(text)).data.action.help).toBeTruthy();
   const account = { title: "Naqd", currency: "UZS", type: "cash" };
   await post("records/accounts", account).expect(200);
+  const spoken = await ask("Transportga yigirma besh ming so‘m ketdi");
+  expect(spoken.data.action.input.amount).toBe("25000");
   const chat = await ask(text);
   expect(chat.data.action.input).toMatchObject({
     amount: "25500",
@@ -233,6 +235,40 @@ it("handles Uzbek reports and rejects unclear or invalid commands", async () => 
     "Bugun 50 ming sarflamadim",
   ])
     expect((await action(text)).help).toBeTruthy();
+});
+it("deduplicates mobile retries, rejects key conflicts and undoes once", async () => {
+  const key = randomUUID();
+  const call = (text: string) =>
+    post("agent", { text }).set("Idempotency-Key", key);
+  const [a, b] = await Promise.all([call("Qayd: Sinov"), call("Qayd: Sinov")]);
+  expect(a.body.data.id).toBe(b.body.data.id);
+  await call("Vazifa: Boshqa").expect(409);
+  const path = "agent/" + a.body.data.id;
+  const result = (await post(path + "/confirm", {}).expect(200)).body.data;
+  await post(path + "/undo", { recordId: randomUUID() }).expect(409);
+  await post(path + "/undo", { recordId: result.id }).expect(200);
+  await get("records/notes/" + result.id).expect(404);
+  await post(path + "/undo", { recordId: result.id }).expect(409);
+  await post(path + "/confirm", {}).expect(409);
+});
+it("protects edited projects and summarizes project work", async () => {
+  const chat = (await post("agent", { text: "Yangi loyiha Sinov" })).body.data;
+  const path = "agent/" + chat.id;
+  const project = (await post(path + "/confirm", {})).body.data;
+  await api
+    .put(base + "records/projects/" + project.id)
+    .set("Authorization", bearer)
+    .send({ title: "Yangilangan" })
+    .expect(200);
+  await post(path + "/undo", { recordId: project.id }).expect(409);
+  await post("records/tasks", { title: "Demo", projectId: project.id }).expect(
+    200,
+  );
+  const answer = (await post("agent", { text: "Startaplarimni ko‘rsat" })).body
+    .data;
+  expect(answer.data.action.projects).toContainEqual(
+    expect.objectContaining({ id: project.id, open: 1 }),
+  );
 });
 it("exports records and cascades confirmed account deletion", async () => {
   await post("records/journal", {

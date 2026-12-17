@@ -1,3 +1,4 @@
+import { spokenAmount } from "./speech";
 import type { RecordItem } from "@prisma/client";
 import { DateTime } from "luxon";
 import { schemas } from "../../packages/shared";
@@ -25,6 +26,51 @@ export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
     .replace(/\s+/g, " ")
     .replace(/[.!?]+$/, "");
   const command = clean.toLowerCase().replace(/[ʻʼ’‘\x60]/g, "'");
+  if (
+    /^(?:startaplarim|loyihalarim)(?:da qanday yangiliklar bor|ni ko'rsat)?$/.test(
+      command,
+    )
+  ) {
+    const projects = records.filter((r) => r.kind === "projects");
+    const stats = new Map(
+      projects.map((r) => [
+        r.id,
+        { id: r.id, title: data(r).title, open: 0, customers: 0 },
+      ]),
+    );
+    for (const row of records) {
+      const d = data(row),
+        project = stats.get(d.projectId ?? "");
+      if (!project) continue;
+      if (row.kind === "tasks" && !d.done) project.open++;
+      if (row.kind === "customers") project.customers++;
+    }
+    const list = [...stats.values()].slice(0, 20);
+    return {
+      projects: list,
+      count: projects.length,
+      reply: list.length
+        ? list
+            .slice(0, 5)
+            .map(
+              (p) =>
+                p.title +
+                " — " +
+                p.open +
+                " ta ochiq vazifa, " +
+                p.customers +
+                " ta mijoz",
+            )
+            .join(". ")
+        : "Hali loyiha kiritilmagan.",
+    };
+  }
+  if (/^(?:eslatma|qayd|g'oya): .+/.test(command)) {
+    const title = clean.slice(clean.indexOf(":") + 1).trim();
+    return command.startsWith("g'oya")
+      ? { kind: "ideas", input: schemas.ideas.parse({ title }) }
+      : { kind: "notes", input: schemas.notes.parse({ title }) };
+  }
   const summary =
     /^(kunlik|haftalik|oylik|yillik) hisobot(?:ni)?(?: ko'rsat)?$/.exec(
       command,
@@ -35,7 +81,16 @@ export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
       : command.startsWith("bugun")
         ? "day"
         : "month";
-    return { report: report(records, now, period) };
+    const result = report(records, now, period);
+    const expenses = result.totals
+      .filter((t) => t.expense !== "0.00")
+      .map((t) => t.expense + " " + t.currency);
+    return {
+      report: result,
+      reply: expenses.length
+        ? "Xarajatlar — " + expenses.join(", ") + "."
+        : "Bu davrda xarajat qayd etilmagan.",
+    };
   }
   const agenda =
     /^(bugun|ertaga|ertangi|indinga)(?:gi)? (?:nima(?:lar)? qilishim kerak|(?:reja|vazifa)(?:lar)?(?:i?m)?(?:ni)?(?: ko'rsat)?)$/.exec(
@@ -43,7 +98,10 @@ export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
     );
   if (agenda) {
     const day = now.plus({ days: days[agenda[1] as keyof typeof days] });
-    const { slots } = schedule(records, day);
+    const { slots } = schedule(
+      records.filter((r) => r.kind !== "tasks" || !data(r).done),
+      day,
+    );
     const titles = new Map(records.map((r) => [r.id, data(r).title]));
     const timed = new Set(slots.map((s) => s.id));
     const due = records.filter(
@@ -132,7 +190,7 @@ export function uzbek(text: string, now: DateTime, records: RecordItem[]) {
   }
   const money =
     /^(?:(bugun|kecha) )?(?:(transportga|taksiga|ovqatga|kursga|bozorga|yo'lga) )?(\d{1,15}(?:[.,]\d{1,2})?)(?: (ming|million))?(?: (so'm|som|uzs|usd|dollar))? (sarfladim|ketdi|to'ladim|oldim|topdim|tushdi)$/.exec(
-      command,
+      spokenAmount(command),
     );
   if (money) {
     const [, when, category, value, scale, unit, verb] = money;

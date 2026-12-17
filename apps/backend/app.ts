@@ -269,6 +269,24 @@ route("post", "/import", async (t, u, r) => {
 });
 route("post", "/agent", async (t, userId, r) => {
   const { text } = message.parse(r.body);
+  const key = id.optional().parse(r.get("Idempotency-Key"));
+  if (key) {
+    const prior = await t.recordItem.findFirst({
+      where: {
+        userId,
+        kind: "chat",
+        data: { path: ["requestKey"], equals: key },
+      },
+    });
+    if (prior) {
+      check(
+        (prior.data as Prisma.JsonObject).text === text,
+        409,
+        "Request key reused with different text",
+      );
+      return prior;
+    }
+  }
   const [verb, ...args] = text.split(/\s+/);
   const day = await localDay(t, userId, undefined);
   let action: unknown;
@@ -312,7 +330,11 @@ route("post", "/agent", async (t, userId, r) => {
     data: {
       userId,
       kind: "chat",
-      data: { text, action } as Prisma.InputJsonValue,
+      data: {
+        text,
+        action,
+        ...(key ? { requestKey: key } : {}),
+      } as Prisma.InputJsonValue,
     },
   });
 });
@@ -341,10 +363,52 @@ route("post", "/agent/:id/confirm", async (t, u, r) => {
     a.id as string | undefined,
   );
   await t.recordItem.update({
-    where: { id: chat.id },
-    data: { data: { ...payload, confirmed: result.id } },
+    where: { id: chat.id, userId: u },
+    data: {
+      data: {
+        ...payload,
+        confirmed: result.id,
+        confirmedAt: new Date().toISOString(),
+        version: result.updatedAt.toISOString(),
+      },
+    },
   });
   return result;
+});
+route("post", "/agent/:id/undo", async (t, u, r) => {
+  const { recordId } = z.strictObject({ recordId: id }).parse(r.body);
+  const chat = await t.recordItem.findFirst({
+    where: { userId: u, kind: "chat", id: id.parse(r.params.id) },
+  });
+  check(chat, 404, "Unknown command");
+  const payload = chat.data as Prisma.JsonObject;
+  const action = payload.action as Prisma.JsonObject;
+  check(
+    !action.id &&
+      !payload.undone &&
+      payload.confirmed === recordId &&
+      typeof payload.confirmedAt === "string" &&
+      Date.now() - Date.parse(payload.confirmedAt) <= 600000,
+    409,
+    "Undo unavailable",
+  );
+  const all = await rows(t, u);
+  const row = all.find((i) => i.id === recordId);
+  check(
+    row &&
+      row.kind === action.kind &&
+      row.updatedAt.toISOString() === payload.version,
+    409,
+    "Record changed or missing",
+  );
+  deletable(all, recordId);
+  await t.recordItem.delete({ where: { id: recordId, userId: u } });
+  await t.recordItem.update({
+    where: { id: chat.id, userId: u },
+    data: { data: { ...payload, undone: true } },
+  });
+  await audit(t, u, "undo." + row.kind, recordId);
+  return { undone: true, recordId };
 });
 app.use(() => {
   throw new Fault(404, "Route not found");

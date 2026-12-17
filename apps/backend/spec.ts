@@ -108,6 +108,13 @@ function add(
     name,
     schema: schema(v),
   })) as unknown[];
+  if (path === "agent")
+    parameters.push({
+      in: "header",
+      name: "Idempotency-Key",
+      required: false,
+      schema: schema(id),
+    });
   if (path.includes("{id}"))
     parameters.push({
       in: "path",
@@ -163,6 +170,7 @@ add("schedule", "get", undefined, { date });
 add("import", "post", z.object({ csv: z.string() }));
 add("agent", "post", message);
 add("agent/{id}/confirm", "post");
+add("agent/{id}/undo", "post", z.strictObject({ recordId: id }));
 for (const kind of readable) {
   const path = "records/" + kind;
   add(path, "get", undefined, {
