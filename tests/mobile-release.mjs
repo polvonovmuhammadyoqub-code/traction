@@ -66,11 +66,14 @@ if(process.env.CHECK_UI==="true"){
   const browser=await webkit.launch();
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    page.on("pageerror",e=>console.log("UI error",e.message.slice(0,100)));
+    page.on("requestfailed",r=>console.log("UI failed",new URL(r.url()).pathname.slice(0,65)));
+    page.on("console",m=>{if(m.type()==="error")console.log("UI failure",m.text().slice(0,140))});
     await page.goto(origin+"/tasks");
     await page.fill('input[type=email]',owner.email);
     await page.fill('input[type=password]',owner.password);
     await page.tap('button[type=submit]');
-    await page.waitForURL(url=>!url.pathname.includes("login"));
+    await page.waitForSelector("main");
     await page.goto(origin+"/tasks");
     await page.tap('main form button[type=submit]');
     await page.fill('dialog input[name=title]',"Sinov vazifasi");

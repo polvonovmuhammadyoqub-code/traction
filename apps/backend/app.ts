@@ -53,6 +53,15 @@ app.use(
   }),
   cors({ origin: (process.env.CORS_ORIGINS ?? "").split(",").filter(Boolean) }),
 );
+// WebKit upgrades HTTP loopback assets to HTTPS even when no TLS listener exists.
+app.use((req,res,next)=>{
+  if(!req.secure && ["127.0.0.1","localhost","[::1]"].includes(req.hostname)){
+    const policy=res.getHeader("Content-Security-Policy");
+    if(typeof policy==="string")res.setHeader("Content-Security-Policy",
+      policy.split(";").filter(x=>x.trim()!=="upgrade-insecure-requests").join(";"));
+  }
+  next();
+});
 app.use("/api/v1", api);
 api.use((_, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -446,6 +455,7 @@ route("post", "/agent/:id/undo", async (t, u, r) => {
 });
 if (process.env.SERVE_WEB === "true") {
   const directory = process.cwd() + "/apps/web/dist";
+  app.get("/ovoz/", (_,res)=>{res.sendFile("ovoz/index.html",{root:directory});});
   app.use(express.static(directory, { index: false, redirect: false }));
   app.get(/^(?!\/api(?:\/|$)).*/, (req, res, next) => {
     if (!req.accepts("html") || req.path.includes(".")) return next();
