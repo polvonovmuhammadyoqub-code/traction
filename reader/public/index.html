@@ -4,7 +4,20 @@
 *{box-sizing:border-box}body{margin:0;color:#eaf9f7;background:radial-gradient(ellipse at 80% -10%,#164b51,transparent 55%),#081820;min-height:100svh;font:16px/1.48 system-ui,sans-serif}main{width:min(100%,590px);padding: max(28px,env(safe-area-inset-top)) 20px 40px;margin:auto}header,.row{display:flex;justify-content:space-between;align-items:center;gap:12px}header{letter-spacing:.2em;font-size:12px;font-weight:750}small,footer,p{color:#aec6c9;font-size:14px}header small{letter-spacing:0;font-weight:400}h1{letter-spacing:-.05em;font-size:clamp(32px,8vw,46px);margin:22px 0 0}p{margin:4px 0 20px}section{border-radius:24px;padding:18px;background:#102730;border:1px solid #24414a}textarea{display:block;background:transparent;color:inherit;width:100%;border:0;font:500 21px/1.55 system-ui;resize:vertical;min-height:156px;padding:0;margin:14px 0}label{font-weight:600}button,a{font:inherit;color:#83f3d5;cursor:pointer}button{background:none;border:none;padding:10px}button:disabled{opacity:.52;cursor:default}button#play{background:#77efd1;color:#07231e;font-weight:700;border-radius:16px;width:100%;min-height:56px;font-size:18px}input,progress{width:100%;accent-color:#74e9ce;margin:14px 0 20px}progress{height:8px;margin:0}#status{margin:12px 0;min-height:24px}#save{display:inline-block;padding:8px 0}#save[hidden]{display:none}footer{margin-top:24px;font-size:12px}svg{width:64px;height:38px;stroke:#77efd1;stroke-width:4;stroke-linecap:round}output{font-variant-numeric:tabular-nums;color:#80f2d2}.speed{margin-top:20px}a{text-underline-offset:3px}
 </style></head><body><main>
 <header><span>NEXORA / OVOZ</span><svg viewBox="0 0 64 38" aria-hidden="true"><path d="M4 17v4m8-10v16m8-21v26m8-18v10m8-21v32m8-26v20m8-16v12m8-8v4"/></svg></header>
-<h1>O‘zbekcha tinglang</h1><p>Lotin yoki kirill yozuvida matn kiriting.</p>
+<nav class="row" style="margin-top:18px"><a href="?voice=1" id="mode">Ovozli yordamchi →</a></nav>
+<h1 id="heading">O‘zbekcha tinglang</h1><p id="intro">Lotin yoki kirill yozuvida matn kiriting.</p>
+<section hidden id="dialogue" style="margin-bottom:16px">
+  <div class="row"><strong>Polvonovvs</strong><button id="listen">🎙 Boshlash</button></div>
+  <p id="notice" role="status">Mikrofon faqat siz yoqsangiz ishlaydi.</p>
+  <form id="command"><div class="row">
+    <input id="question" aria-label="Buyruq" maxlength="180" placeholder="Masalan, soat necha?" style="min-width:0;color:white;border:1px solid #487079;background:#071b24;border-radius:12px;font:inherit;padding:12px;margin:0">
+    <button type="submit">Yuborish</button></div>
+  </form>
+  <div class="row"><button id="plan">Rejam</button><button id="new">+ Yaratish</button><button id="share">Ulashish</button></div>
+  <form id="task" hidden><label for="title">Yangi vazifa</label><input id="title" maxlength="150" required style="font:inherit;padding:10px;border-radius:8px"><button>Saqlash</button><button type="button" id="cancel">Bekor qilish</button></form>
+  <ol id="items" style="overflow-wrap:anywhere;padding-left:20px"></ol>
+  <small>Reja shu brauzerda saqlanadi. Asosiy hisob bilan sinxronlanmaydi.</small>
+</section>
 <section><div class="row"><label for="words">Matn</label><button id="clear">Tozalash</button></div>
 <textarea maxlength="420" id="words" spellcheck="false">Assalomu alaykum! Bugun kayfiyatingiz qanday? Keling, birgalikda kunimizni rejalashtiramiz.</textarea><div class="row"><button id="example">Namuna</button><small id="count"></small></div></section>
 <div class="row speed"><label for="rate">O‘qish tezligi</label><output id="speed">1×</output></div>
@@ -12,6 +25,6 @@
 <button id="play">▶　Tinglash</button>
 <p id="status" role="status">Birinchi tinglashda taxminan 126 MB yuklanadi. Wi-Fi tavsiya etiladi.</p>
 <progress hidden id="progress"></progress><a hidden id="save" download="ovoz.wav">Audioni saqlash ↓</a>
-<footer>Matn qurilmangizda ovozga aylanadi. Serverga matn yuborilmaydi. Talaffuzda xatolar bo‘lishi mumkin.<br><br>
+<footer>Matn qurilmangizda ovozga aylanadi. O‘qiladigan matn serverga yuborilmaydi. Mikrofon nutqni tanish uchun brauzer xizmatidan foydalanishi mumkin. Talaffuzda xatolar bo‘lishi mumkin.<br><br>
 <a href="https://huggingface.co/facebook/mms-tts-uzb-script_cyrillic">Meta MMS</a> · <a href="https://huggingface.co/davron112/mms-tts-uzb-cyrl-onnx">davron112 ONNX</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> · Shaxsiy, notijorat foydalanish uchun.</footer>
 </main><script type="module" src="app.mjs"></script></body></html>

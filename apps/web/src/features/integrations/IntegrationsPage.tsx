@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 
 export function IntegrationsPage() {
   const { t } = useTranslation();
-  const shortcut = new URL("/assistant", window.location.origin).href;
+  const shortcut = new URL("/ovoz/?voice=1", window.location.origin).href;
   const secure = location.protocol === "https:";
   const speech =
     "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
@@ -30,11 +30,11 @@ export function IntegrationsPage() {
           <CardHeader>
             <CardTitle>
               <Smartphone className="mr-2 inline text-accent" size={20} />
-              Polvonovvs Agent · iPhone
+              Polvonovvs · Telefonda ovozli rejim
             </CardTitle>
           </CardHeader>
           <p className="text-text-secondary">
-            NEXORA’ni bosh ekrandan yoki telefon orqasiga ikki marta tegib
+            Alohida mahalliy rejimni bosh ekrandan yoki telefon orqasiga ikki marta tegib
             oching. iPhone 13 Pro yon tugmasi Siri uchun qoladi.
           </p>
           {secure ? (

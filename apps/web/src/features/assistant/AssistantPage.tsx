@@ -115,6 +115,7 @@ export function AssistantPage() {
         <h2 className="flex gap-2 text-lg font-bold">
           <Bot className="text-accent" /> {t("nav.assistant")}
         </h2>
+        <a className="text-sm text-accent underline" href="/ovoz/?voice=1">Ovoz</a>
         <Button
           variant="secondary"
           size="sm"

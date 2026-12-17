@@ -60,3 +60,31 @@ const profile = await fetch(origin + "/api/v1/me", {
 });
 assert.equal(profile.status, 200);
 console.log("Mobile entry, closed registration and persistent login passed.");
+
+if(process.env.CHECK_UI==="true"){
+  const {webkit}=await import("playwright");
+  const browser=await webkit.launch();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await page.goto(origin+"/tasks");
+    await page.fill('input[type=email]',owner.email);
+    await page.fill('input[type=password]',owner.password);
+    await page.tap('button[type=submit]');
+    await page.waitForURL(url=>!url.pathname.includes("login"));
+    await page.goto(origin+"/tasks");
+    await page.tap('main form button[type=submit]');
+    await page.fill('dialog input[name=title]',"Sinov vazifasi");
+    await page.tap('dialog button[type=submit]');
+    await page.getByText("Sinov vazifasi",{exact:true}).first().waitFor();
+    await page.reload();
+    await page.getByText("Sinov vazifasi",{exact:true}).first().waitFor();
+    await page.fill('input[aria-label="Vazifa nomi"]',"Tezkor sinov");
+    await page.tap('main form button[type=submit]');
+    await page.getByText("Tezkor sinov",{exact:true}).first().waitFor();
+    await page.goto(origin+"/ovoz/?voice=1");
+    await page.waitForSelector('#listen');
+    await page.tap('#play');
+    await page.waitForSelector('#save:visible',{timeout:90000});
+    console.log("WebKit task dialog, quick save, persistence and device voice passed.");
+  }finally{await browser.close()}
+}

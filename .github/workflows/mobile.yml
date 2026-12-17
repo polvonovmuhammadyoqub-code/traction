@@ -26,7 +26,7 @@ jobs:
               assert settings[key] == {'key': key, 'sync': False}
           PY
   mobile:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -38,4 +38,7 @@ jobs:
       - run: node --test tests/local-start.test.mjs
       - run: npm ci --prefix apps/web
       - run: npm test --prefix apps/web
-      - run: node tests/mobile-release.mjs
+      - run: |
+          npm install --no-save --ignore-scripts --no-audit playwright@1.56.1
+          npx playwright install --with-deps webkit
+          CHECK_UI=true node tests/mobile-release.mjs
