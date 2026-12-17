@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {convert} from './public/convert.mjs';
 assert.equal(convert("O‘zbekcha g‘alaba 15"),'ўзбекча ғалаба ўн беш');
 const live=process.env.READER_LIVE==='1';
-for(const engine of live?[webkit]:[chromium,webkit]){
+for(const engine of [chromium,webkit]){
 const browser=await engine.launch();
 try{
 const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -14,6 +14,7 @@ await p.goto(live?'https://nexora-ovoz.onrender.com/':'http://localhost:8080');
 await p.tap('#play');
 await p.waitForFunction(()=>document.querySelector('#save').href||document.querySelector('#status').textContent.includes('tayyorlanmadi'),null,{timeout:90000});
 console.log('smoke',await p.textContent('#status'));
+if(!(await p.locator('#save').isVisible())){process.exitCode=1;continue}
 const size=await p.evaluate(async()=>{const b=await(await fetch(document.querySelector('#save').href)).arrayBuffer();const samples=new Int16Array(b,44);return samples.filter(n=>Math.abs(n)>200).length});
 assert(size>4000);
 assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth));
