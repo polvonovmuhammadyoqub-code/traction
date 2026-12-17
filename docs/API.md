@@ -54,3 +54,15 @@ POST /agent with a text field containing one of these forms. Replace placeholder
     report month
 
 The stored chat record contains the parsed action or report. Confirm using the chat ID. A second confirmation returns 409. Delete the unconfirmed chat entry to discard it.
+
+### Uzbek text and speech transcripts
+
+Send one command per POST /agent as JSON, for example {"text":"Ertaga soat 15:00 da uchrashuv"}. Speech recognition and playback belong to the client. The server accepts text only. No external AI is called.
+
+- Bugun nima qilishim kerak? / Ertangi rejam — timed slots and unscheduled tasks due that day, in profile time. The briefing lists up to 20 items and the spoken summary covers the first five.
+- Haftalik hisobot / Bu oy qancha pul sarfladim? — existing report structure.
+- Vazifa: Kitob o‘qish / Yangi loyiha Atlas — task or project proposal.
+- Ertaga soat 15:00 da uchrashuv — one hour proposal in profile time. Check conflict before offering confirmation. Skipped, ambiguous and past times require clarification.
+- Transportga 25,5 ming so‘m ketdi / Kecha 200 dollar topdim — transaction proposal. Use digits. Ming and million default to UZS. A single matching account is required.
+
+Read data.data.action from the JSON response. Display the complete input before explicit confirmation. Optional reply is display text, never an instruction. A help, briefing or report response alone has no confirmable action. Never resubmit a transcript to retry confirmation. Reuse the chat ID. A second confirmation returns 409.

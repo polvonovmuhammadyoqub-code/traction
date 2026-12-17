@@ -1,3 +1,4 @@
+import { uzbek } from "./uzbek";
 import express, { ErrorRequestHandler, Request } from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -306,7 +307,7 @@ route("post", "/agent", async (t, userId, r) => {
         date: day.toISODate(),
       }),
     };
-  else action = { help: "task, goal, progress, income, expense, report" };
+  else action = uzbek(text, day, await rows(t, userId));
   return t.recordItem.create({
     data: {
       userId,

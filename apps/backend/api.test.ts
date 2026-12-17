@@ -187,6 +187,53 @@ it("links projects and education and restricts deletion", async () => {
     .set("Authorization", bearer)
     .expect(409);
 });
+it("previews Uzbek expenses and commits only once", async () => {
+  const ask = async (text: string) =>
+    (await post("agent", { text }).expect(200)).body.data;
+  const text = "Transportga 25,5 ming so‘m ketdi.";
+  expect((await ask(text)).data.action.help).toBeTruthy();
+  const account = { title: "Naqd", currency: "UZS", type: "cash" };
+  await post("records/accounts", account).expect(200);
+  const chat = await ask(text);
+  expect(chat.data.action.input).toMatchObject({
+    amount: "25500",
+    title: "Transport",
+    type: "expense",
+  });
+  const path = "agent/" + chat.id + "/confirm";
+  const results = await Promise.all([post(path, {}), post(path, {})]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  await post("records/accounts", { ...account, title: "Uy" }).expect(200);
+  expect((await ask(text)).data.action.kind).toBeUndefined();
+});
+it("previews and confirms a local event, then warns of overlap", async () => {
+  const ask = async (text: string) =>
+    (await post("agent", { text }).expect(200)).body.data;
+  const text = "Ertaga soat 15:00 da uchrashuv";
+  const event = await ask(text);
+  expect(event.data.action.input.start).toContain("T10:00:00");
+  await post("agent/" + event.id + "/confirm", {}).expect(200);
+  expect((await ask(text)).data.action.conflict).toBe(true);
+  const plan = await ask("Ertangi rejam");
+  expect(plan.data.action.reply).toContain("15:00 uchrashuv");
+  await post("agent/" + plan.id + "/confirm", {}).expect(409);
+});
+it("handles Uzbek reports and rejects unclear or invalid commands", async () => {
+  const action = async (text: string) =>
+    (await post("agent", { text }).expect(200)).body.data.data.action;
+  expect((await action("Bu oy qancha pul sarfladim?")).report).toBeTruthy();
+  expect((await action("Vazifa: Kitob o‘qish")).input.title).toBe(
+    "Kitob o‘qish",
+  );
+  expect((await action("Yangi loyiha Atlas")).kind).toBe("projects");
+  for (const text of [
+    "Ertaga soat 25:15 da test",
+    "100 oldim",
+    "Ha",
+    "Bugun 50 ming sarflamadim",
+  ])
+    expect((await action(text)).help).toBeTruthy();
+});
 it("exports records and cascades confirmed account deletion", async () => {
   await post("records/journal", {
     title: "Example",
