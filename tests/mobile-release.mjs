@@ -38,10 +38,19 @@ async function post(path, body, expected) {
 compose("up", "-d", "--build");
 await waitForApp();
 await post("register", { ...owner, name: "Test" }, 403);
-env.REGISTRATION_MODE = "local";
-compose("up", "-d", "--force-recreate", "--no-deps", "backend");
+// Simulate first boot with private server variables. No secrets in CLI arguments.
+execFileSync("docker", [
+  "compose", "-f", "docker-compose.yml", "-f", "-", "up", "-d",
+  "--force-recreate", "--no-deps", "backend",
+], {
+  env: { ...env, OWNER_EMAIL: owner.email, OWNER_PASSWORD: owner.password },
+  input: JSON.stringify({
+    services: { backend: { environment: { OWNER_EMAIL: null, OWNER_PASSWORD: null } } },
+  }),
+  stdio: ["pipe", "inherit", "inherit"],
+});
 await waitForApp();
-await post("register", { ...owner, name: "Test" }, 201);
+await post("login", owner, 200);
 env.REGISTRATION_MODE = "closed";
 compose("up", "-d", "--force-recreate", "--no-deps", "backend");
 await waitForApp();
