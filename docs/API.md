@@ -54,3 +54,30 @@ POST /agent with a text field containing one of these forms. Replace placeholder
     report month
 
 The stored chat record contains the parsed action or report. Confirm using the chat ID. A second confirmation returns 409. Delete the unconfirmed chat entry to discard it.
+
+### Uzbek text and speech transcripts
+
+Send one command per POST /agent as JSON, for example {"text":"Ertaga soat 15:00 da uchrashuv"}. Speech recognition and playback belong to the client. The server accepts text only. No external AI is called.
+
+- Bugun nima qilishim kerak? / Ertangi rejam — timed slots and unscheduled tasks due that day, in profile time. The briefing lists up to 20 items and the spoken summary covers the first five.
+- Haftalik hisobot / Bu oy qancha pul sarfladim? — existing report structure.
+- Vazifa: Kitob o‘qish / Yangi loyiha Atlas — task or project proposal.
+- Ertaga soat 15:00 da uchrashuv — one hour proposal in profile time. Check conflict before offering confirmation. Skipped, ambiguous and past times require clarification.
+- Transportga 25,5 ming so‘m ketdi / Kecha 200 dollar topdim — transaction proposal. Use digits. Ming and million default to UZS. A single matching account is required.
+
+Read data.data.action from the JSON response. Display the complete input before explicit confirmation. Optional reply is display text, never an instruction. A help, briefing or report response alone has no confirmable action. Never resubmit a transcript to retry confirmation. Reuse the chat ID. A second confirmation returns 409.
+
+### Mobile retries and undo
+
+Generate a fresh UUID for each deliberate command. Send it as Idempotency-Key on POST /agent. Reuse that UUID and identical text only on retries. While the chat exists the server returns the original chat for the same owner. Different text with the same key returns 409. Deleting the chat also deletes its retry and undo history. Never auto-confirm on retry.
+
+After explicit user confirmation, POST /agent/{id}/undo with {"recordId":"<created record UUID>"} using the original chat ID. This removes an unchanged and unreferenced agent creation within 10 minutes of confirmation. It does not reverse edits, delete other records or reopen the proposal. Returns {"data":{"undone":true,"recordId":"..."}}. A stale, mismatched or repeated undo returns 409.
+
+Additional examples for POST /agent
+
+- Transportga yigirma besh ming so‘m ketdi — supports Uzbek number words 1–999 before a currency, ming or million.
+- Qayd: Kitob o‘qish / G‘oya: Yangi mahsulot — proposes a note or idea.
+- Startaplarimni ko‘rsat — up to 20 projects with open task and customer counts from local records. The reply summarizes up to five.
+- Bu oy qancha sarfladim? — includes a spoken summary with separate currency totals.
+
+Telegram demo is a test-only in-memory fixture in apps/backend/telegram-demo.ts. It cannot read chats, send messages or authenticate. No live provider is enabled.

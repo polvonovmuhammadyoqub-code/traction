@@ -42,3 +42,9 @@ Located in `apps/web/src/services/api.ts`:
 1. **External Integrations**: Google Calendar, Telegram Bot, and GitHub OAuth connectors are currently marked as `Backend kutilmoqda` in `/integrations`.
 2. **Document Vault File Upload**: Multipart file upload/download endpoints for `/records/documents` are pending backend storage configuration.
 3. **AI Streaming**: `POST /agent` currently uses request/response; SSE streaming can be added when backend supports it.
+
+## Integrated backend
+
+Run the root API on 127.0.0.1:3000 and run npm ci and npm run dev inside apps/web. The default /api/v1 uses the Vite proxy. In production route /api to Express or set VITE_API_BASE_URL before building and allow the exact UI origin in CORS_ORIGINS. Keep root and web dependencies separate.
+
+Sign in again after reload because credentials live in memory. In a fresh test account open Finance and create one UZS wallet. Create and complete a task. In Assistant send “Transportga 37 ming so‘m sarfladim”. Check the preview before confirming. Reload, sign back in and verify a single 37 000 UZS expense and the completed task. The dashboard reads the same accounts, monthly report and tasks. Demo accounts cannot access these live pages.

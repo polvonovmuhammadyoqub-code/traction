@@ -10,7 +10,7 @@ import type {
 } from '@shared/index';
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1';
+  import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export class ApiError extends Error {
   code: string;
@@ -204,10 +204,10 @@ export const scheduleApi = {
 };
 
 export const agentApi = {
-  propose: (text: string) =>
+  propose: (text: string, key:string) =>
     apiRequest<{ id: string; kind: 'chat'; data: Record<string, unknown> }>('/agent', {
       method: 'POST',
-      body: JSON.stringify({ text }),
+      headers:{'Idempotency-Key':key},body: JSON.stringify({ text }),
     }),
   confirm: (id: string) =>
     apiRequest<Record<string, unknown>>(`/agent/${id}/confirm`, {

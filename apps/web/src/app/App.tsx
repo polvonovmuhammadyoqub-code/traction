@@ -69,6 +69,9 @@ const queryClient = new QueryClient({
   },
 });
 
+useAuthStore.subscribe((state,old)=>{
+ if(state.user?.id!==old.user?.id)queryClient.clear();
+});
 function PageLoader() {
   return (
     <div className="space-y-4">
