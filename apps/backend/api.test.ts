@@ -1,3 +1,4 @@
+import { ensureOwner } from "./owner";
 import { it, expect, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
@@ -18,6 +19,15 @@ const get = (path: string) => api.get(base + path).set("Authorization", bearer);
 beforeAll(async () => {
   if (process.env.TEST_DATABASE !== "true" || (await db.user.count()))
     throw Error("Set TEST_DATABASE=true with an empty test database");
+  const previousMode = process.env.REGISTRATION_MODE;
+  try {
+    process.env.REGISTRATION_MODE = "closed";
+    await api.post(base + "auth/register").send({ email, password, name: "Test" }).expect(403);
+    expect(await db.user.count()).toBe(0);
+  } finally {
+    if (previousMode === undefined) delete process.env.REGISTRATION_MODE;
+    else process.env.REGISTRATION_MODE = previousMode;
+  }
   const r = await api
     .post(base + "auth/register")
     .send({ email, password, name: "Test" })
@@ -34,6 +44,12 @@ it("protects profile, closes signup and supports login", async () => {
   await post("auth/register", { email, password, name: "Second" }).expect(403);
   await post("auth/login", { email, password }).expect(200);
   expect((await get("me")).body.data.passwordHash).toBeUndefined();
+});
+it("never replaces the owner or resets their password on restart", async () => {
+  await ensureOwner(email, randomUUID());
+  await expect(ensureOwner("other@example.invalid", randomUUID())).rejects.toThrow("Owner mismatch");
+  await post("auth/login", { email, password }).expect(200);
+  expect(await db.user.count()).toBe(1);
 });
 it("scopes records to owner", async () => {
   const other = await db.user.create({

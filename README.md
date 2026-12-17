@@ -4,6 +4,8 @@
 
 Private personal planner with a React web app, accounting, a local Uzbek command interpreter and scheduled reminders. Built with Node.js 24, TypeScript, Express, PostgreSQL 17, Prisma, Zod and Vitest.
 
+[Private launch and encrypted backups (Uzbek)](docs/PRIVATE.md)
+
 ## Start with Docker Compose
 
 With Docker Compose running and Node.js 24.2 or later, run `node start-local.mjs` from the project root. It creates an owner-only .env on first use where POSIX permissions apply, preserves existing configuration, builds the services and checks both API readiness and the web app. Back up the database and .env before upgrading an existing installation. Keep both private.
