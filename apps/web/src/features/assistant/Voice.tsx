@@ -1,3 +1,5 @@
+import { Modal } from "@/components/ui/Modal";
+import { uzVoices, voiceRate } from "@/lib/uzVoice";
 import { useState, useRef, useEffect } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
@@ -112,54 +114,125 @@ export function Microphone({
   );
 }
 
+const voiceKey = "nexora.voice.uz";
+const speedKey = "nexora.voice.rate";
+function read(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+let preferred = read(voiceKey) ?? "";
+let rate = voiceRate(read(speedKey));
+let stopCurrent: (() => void) | undefined;
+
+export function VoiceSettings() {
+  const [open, setOpen] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selected, select] = useState(preferred);
+  const [speed, changeSpeed] = useState(rate);
+  useEffect(() => {
+    const synth = window.speechSynthesis;
+    if (!open || !synth) return;
+    const refresh = () => setVoices(uzVoices(synth.getVoices()));
+    refresh();
+    synth.addEventListener("voiceschanged", refresh);
+    return () => synth.removeEventListener("voiceschanged", refresh);
+  }, [open]);
+  function update(uri: string, next: number) {
+    stopCurrent?.();
+    preferred = uri;
+    rate = next;
+    select(uri);
+    changeSpeed(next);
+    try {
+      localStorage.setItem(voiceKey, uri);
+      localStorage.setItem(speedKey, String(next));
+    } catch {
+      toast.error("Tanlov faqat shu sahifada saqlanadi.");
+    }
+  }
+  return (
+    <>
+      <Button variant="secondary" size="sm" aria-label="Ovoz sozlamalari"
+        onClick={() => setOpen(true)}>
+        <Volume2 size={17} /><span className="hidden sm:inline">Ovoz</span>
+      </Button>
+      <Modal open={open} title="O‘zbekcha ovoz" onClose={() => setOpen(false)}>
+        {voices.length === 0 ? (
+          <p role="status">Brauzer lotin yozuvidagi o‘zbekcha ovozni topmadi. Javoblar matnda qoladi.</p>
+        ) : (
+          <div className="space-y-5">
+            <label className="block">Ovoz
+              <select className="mt-2 w-full rounded-xl bg-bg p-3"
+                value={voices.some(v => v.voiceURI === selected) ? selected : ""}
+                onChange={e => update(e.target.value, speed)}>
+                <option value="">Avtomatik · {voices[0].name}</option>
+                {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name} · {v.localService ? "Qurilmada" : "Onlayn"}
+                </option>)}
+              </select>
+            </label>
+            <label className="block">Tezlik · {speed.toFixed(2)}×
+              <input className="mt-3 w-full" type="range" min="0.75" max="1.25" step="0.05"
+                value={speed} onChange={e => update(selected, voiceRate(e.target.value))} />
+            </label>
+            <p className="text-sm text-text-secondary">Assalomu alaykum! Bugungi rejalaringizni birga ko‘rib chiqamizmi?</p>
+            <Speak text="Assalomu alaykum! Bugungi rejalaringizni birga ko‘rib chiqamizmi?" />
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}
+
 export function Speak({ text }: { text: string }) {
   const [reading, set] = useState(false);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
-  useEffect(
-    () => () => {
-      if (utterance.current) {
-        utterance.current = null;
-        window.speechSynthesis?.cancel();
-      }
-    },
-    [],
-  );
   const synth = window.speechSynthesis;
+  useEffect(() => {
+    const stop = () => { if (utterance.current) stopCurrent?.(); };
+    const hide = () => { if (document.hidden) stop(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      stop();
+    };
+  }, []);
   if (!synth) return null;
   function play() {
-    synth.cancel();
-    if (reading) {
-      set(false);
-      utterance.current = null;
+    stopCurrent?.();
+    if (reading) return;
+    const voices = uzVoices(synth.getVoices());
+    const voice = voices.find(v => v.voiceURI === preferred) ?? voices[0];
+    if (!voice) {
+      toast.error("O‘zbekcha ovoz topilmadi. Ovoz sozlamalarini tekshiring.");
       return;
     }
+    if (!voice.localService && !confirm(
+      "Onlayn ovoz uchun matn brauzerning nutq xizmatiga yuboriladi. Davom etilsinmi?"
+    )) return;
     const speech = new SpeechSynthesisUtterance(text);
-    speech.lang = "uz-UZ";
-    const voice = synth
-      .getVoices()
-      .find((v) => v.localService && v.lang.startsWith("uz"));
-    if (voice) speech.voice = voice;
-    else if (
-      !confirm(
-        "Mahalliy o‘zbekcha ovoz topilmadi. Brauzer tashqi nutq xizmatidan foydalanishi mumkin. O‘qilsinmi?",
-      )
-    )
-      return;
+    speech.lang = voice.lang;
+    speech.voice = voice;
+    speech.rate = rate;
     utterance.current = speech;
     const reset = () => {
-      if (utterance.current === speech) {
-        set(false);
-        utterance.current = null;
-      }
+      if (utterance.current !== speech) return;
+      set(false);
+      utterance.current = null;
+      stopCurrent = undefined;
     };
+    stopCurrent = () => { reset(); synth.cancel(); };
     speech.onend = reset;
-    speech.onerror = (e) => {
+    speech.onerror = e => {
+      if (utterance.current !== speech) return;
       reset();
       if (e.error !== "interrupted" && e.error !== "canceled")
-        toast.error("Ushbu qurilmada ovoz mavjud emas.");
+        toast.error("Tanlangan ovozni ijro etib bo‘lmadi.");
     };
     set(true);
-    synth.speak(speech);
+    try { synth.speak(speech); } catch {
+      reset();
+      toast.error("Ovozni ishga tushirib bo‘lmadi.");
+    }
   }
   return (
     <Button size="sm" variant="ghost" onClick={play}>
