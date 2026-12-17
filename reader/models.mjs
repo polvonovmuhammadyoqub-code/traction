@@ -1,8 +1,10 @@
-import {mkdir,cp,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {mkdir,cp,readdir,writeFile,copyFile} from 'node:fs/promises';
 const url='https://huggingface.co/davron112/mms-tts-uzb-cyrl-onnx/resolve/6c407c05fa87c2e2783acf684227cec4966c63fd/';
 await mkdir('dist',{recursive:true});
 await cp('public','dist',{recursive:true});
-for(const f of ['ort.wasm.min.mjs','ort-wasm-simd-threaded.wasm','ort-wasm-simd-threaded.mjs'])await copyFile('node_modules/onnxruntime-web/dist/'+f,'dist/'+f);
+import {build} from 'esbuild';
+await build({stdin:{contents:"export * from 'onnxruntime-web/wasm'",resolveDir:process.cwd()},outfile:'dist/ort.wasm.min.mjs',format:'esm',platform:'browser',bundle:true,minify:true});
+for(const f of (await readdir('node_modules/onnxruntime-web/dist')).filter(n=>/^ort-wasm-simd-threaded\.(mjs|wasm)$/.test(n)))await copyFile('node_modules/onnxruntime-web/dist/'+f,'dist/'+f);
 async function download(path){
  for(let attempt=1;attempt<=3;attempt++){
  try {
