@@ -23,6 +23,7 @@ export function TasksPage() {
   }));
   const [view, setView] = useState<"list" | "kanban">("list");
   const [editing, edit] = useState<string>();
+  const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
 
   if (demo) return <p>Vazifalarni boshqarish uchun hisobingizga kiring.</p>;
@@ -34,7 +35,12 @@ export function TasksPage() {
   const selected = query.data.find((r) => r.id === editing);
   const addTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || write.isPending) return;
+    if (write.isPending) return;
+    if (!newTitle.trim()) {
+      setNewTitle("");
+      setCreating(true);
+      return;
+    }
     write.mutate(() => recordsApi.create("tasks", { title: newTitle.trim() }), {
       onSuccess: () => {
         setNewTitle("");
@@ -84,11 +90,13 @@ export function TasksPage() {
         </div>
       </div>
 
+      {creating && <Editor kind="tasks" close={() => setCreating(false)} />}
       {selected && (
         <Editor kind="tasks" row={selected} close={() => edit(undefined)} />
       )}
       <form onSubmit={addTask} className="flex gap-2">
         <Input
+          aria-label="Vazifa nomi"
           disabled={write.isPending}
           maxLength={160}
           value={newTitle}

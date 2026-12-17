@@ -1,5 +1,5 @@
 import { ensureOwner } from "./owner";
-import { it, expect, beforeAll, afterAll } from "vitest";
+import { vi, it, expect, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { app } from "./app";
@@ -50,6 +50,31 @@ it("never replaces the owner or resets their password on restart", async () => {
   await expect(ensureOwner("other@example.invalid", randomUUID())).rejects.toThrow("Owner mismatch");
   await post("auth/login", { email, password }).expect(200);
   expect(await db.user.count()).toBe(1);
+});
+it("limits inbox and confirmed replies to the account and the original private chat",async()=>{
+  vi.stubEnv("TELEGRAM_BOT_TOKEN","123:synthetic");
+  vi.stubEnv("TELEGRAM_OWNER_EMAIL","other@example.invalid");
+  const net=vi.fn().mockResolvedValueOnce(Response.json({ok:true,result:[
+    {update_id:1,message:{chat:{id:-1,type:"group"}}},
+    {update_id:2,message:{message_id:9,chat:{id:123,type:"private"},date:111,from:{first_name:"Test",is_bot:false},text:"Salom"}}
+  ]})).mockResolvedValueOnce(Response.json({ok:true,result:{}}));
+  vi.stubGlobal("fetch",net);
+  try{
+    await api.post(base+"telegram/inbox").send({}).expect(401);
+    await post("telegram/inbox",{}).expect(403);
+    expect(net).not.toHaveBeenCalled();
+    vi.stubEnv("TELEGRAM_OWNER_EMAIL",email);
+    const inbox=await post("telegram/inbox",{}).expect(200);
+    expect(inbox.body.data.messages).toHaveLength(1);
+    expect(inbox.body.data.messages[0].chat).toBeUndefined();
+    const body={text:"Test",update:2,confirmed:true};
+    await post("telegram/reply",{...body,confirmed:false}).expect(400);
+    await post("telegram/reply",{...body,chat_id:987}).expect(400);
+    await post("telegram/reply",body).expect(200);
+    await post("telegram/reply",body).expect(409);
+    expect(net).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(net.mock.calls[1][1].body)).toMatchObject({chat_id:123,text:"Test"});
+  }finally{vi.unstubAllGlobals();vi.unstubAllEnvs()}
 });
 it("scopes records to owner", async () => {
   const other = await db.user.create({

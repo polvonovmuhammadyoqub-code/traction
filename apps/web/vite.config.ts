@@ -67,7 +67,7 @@ export default defineConfig({
           "vision/weights.txt",
         ],
         // Never cache sensitive API endpoints, financial records, documents, or private conversations
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/ovoz\//],
         runtimeCaching: [],
       },
     }),

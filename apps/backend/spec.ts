@@ -1,3 +1,4 @@
+import {telegramReply} from "../../packages/shared/telegram";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { z } from "zod";
 import {
@@ -203,6 +204,8 @@ for (const kind of readable) {
     add(path + "/{id}", "put", schemas[kind as Kind]);
   }
 }
+add("telegram/inbox", "post");
+add("telegram/reply", "post", telegramReply);
 mkdirSync("docs", { recursive: true });
 writeFileSync(
   "docs/openapi.yaml",

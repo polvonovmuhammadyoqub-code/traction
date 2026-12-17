@@ -41,9 +41,11 @@ async function refreshAccessToken(): Promise<boolean> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
+      signal: AbortSignal.timeout(20000),
     });
 
     if (!res.ok) {
+      if (![400, 401, 403].includes(res.status)) throw new Error();
       clearAuth();
       return false;
     }
@@ -60,11 +62,9 @@ async function refreshAccessToken(): Promise<boolean> {
       return true;
     }
 
-    clearAuth();
-    return false;
+    throw new Error();
   } catch {
-    clearAuth();
-    return false;
+    throw new ApiError("TEMPORARY", "Aloqa uzildi. Internetni tekshirib, qayta urining.", 503);
   }
 }
 
@@ -78,7 +78,7 @@ export async function apiRequest<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const {
-    timeoutMs = 15000,
+    timeoutMs = 45000,
     skipAuth = false,
     headers,
     signal,
@@ -164,6 +164,11 @@ export async function apiRequest<T>(
     }
 
     return (await response.text()) as unknown as T;
+  } catch (err) {
+    if (controller.signal.aborted && !signal?.aborted) {
+      throw new ApiError("TIMEOUT", "Server javobi kechikdi. Takrorlashdan avval yozuv saqlanganini tekshiring.", 408);
+    }
+    throw err;
   } finally {
     clearTimeout(timeoutId);
   }

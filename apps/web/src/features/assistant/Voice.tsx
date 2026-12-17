@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
+import { LocalRead } from "./LocalRead";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { useAuthStore } from "@/stores/authStore";
@@ -10,7 +11,7 @@ interface Recognition {
   onresult: (e: {
     results: ArrayLike<ArrayLike<{ transcript: string }>>;
   }) => void;
-  onerror: () => void;
+  onerror: (e: { error: string }) => void;
   onend: () => void;
 }
 type Constructor = new () => Recognition;
@@ -65,6 +66,7 @@ export function Microphone({
       return;
     agreed.current = true;
     try {
+      window.dispatchEvent(new Event("nexora:stop-read"));
       window.speechSynthesis?.cancel();
       const session = new Engine();
       ref.current = session;
@@ -73,13 +75,20 @@ export function Microphone({
         if (ref.current === session && e.results[0]?.[0])
           append(e.results[0][0].transcript);
       };
-      session.onerror = () => {
+      session.onerror = ({ error }) => {
         if (ref.current === session) {
           ref.current = null;
           setActive(false);
-          toast.error(
-            "Nutq aniqlanmadi. Til va mikrofon ruxsatini tekshiring yoki klaviaturadan foydalaning.",
-          );
+          if (error === "aborted") return;
+          const reasons: Record<string,string> = {
+            "not-allowed": "Mikrofonga ruxsat berilmagan. Safari sozlamalarini tekshiring.",
+            "service-not-allowed": "Brauzer nutq xizmatini cheklagan.",
+            "audio-capture": "Mikrofon band yoki mavjud emas.",
+            "language-not-supported": "Tanlangan tilni brauzer tanimaydi. Matn kiriting.",
+            "no-speech": "Ovoz eshitilmadi. Yaqinroq gapirib qayta urining.",
+            network: "Nutq xizmatiga ulanib bo‘lmadi. Internetni tekshiring.",
+          };
+          toast.error(reasons[error] ?? "Nutqni tanib bo‘lmadi. Matn kiriting.");
         }
       };
       session.onend = () => {
@@ -96,7 +105,7 @@ export function Microphone({
       toast.error("Mikrofonni ishga tushirib bo‘lmadi.");
     }
   }
-  if (!Engine) return null;
+  if (!Engine) return <span className="text-xs">Matn kiriting</span>;
   return (
     <Button
       type="button"
@@ -112,7 +121,10 @@ export function Microphone({
   );
 }
 
-export function Speak({ text }: { text: string }) {
+export function Speak({text}: {text:string}) {
+  return <LocalRead text={text} />;
+}
+export function SystemRead({ text }: { text: string }) {
   const [reading, set] = useState(false);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   useEffect(

@@ -17,3 +17,7 @@
 **/*.key
 **/dist/**
 **/*.tsbuildinfo
+
+!reader/package.json
+!reader/models.mjs
+!reader/public/**

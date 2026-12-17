@@ -186,12 +186,12 @@ export function AssistantPage() {
                     </details>
                   )}
                   <Speak
-                    text={
+                    text={a.briefing?.items.join(". ") || (
                       a.help ??
                       a.reply ??
                       (a.kind
                         ? "Tasdiqlashdan oldin ma’lumotlarni tekshiring."
-                        : "Hisobot")
+                        : "Hisobot"))
                     }
                   />
                   {a.report?.totals.map((row) => (

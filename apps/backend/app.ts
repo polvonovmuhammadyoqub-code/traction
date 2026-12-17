@@ -1,3 +1,4 @@
+import { reserveReply, syncInbox } from "./telegram";
 import {
   listDocuments,
   uploadDocument,
@@ -47,7 +48,7 @@ export const app = express(),
 app.use(
   helmet({
     contentSecurityPolicy: {
-      directives: { imgSrc: ["'self'", "data:", "blob:"] },
+      directives: { scriptSrc: ["'self'", "'wasm-unsafe-eval'"], imgSrc: ["'self'", "data:", "blob:"] },
     },
   }),
   cors({ origin: (process.env.CORS_ORIGINS ?? "").split(",").filter(Boolean) }),
@@ -136,9 +137,12 @@ function route(
       },
       { timeout: 20000 },
     );
-    res.json({ data: result });
+    res.json({ data: typeof result === "function" ? await result() : result });
   });
 }
+route("post", "/telegram/inbox", syncInbox);
+api.post("/telegram/reply", limiter(10));
+route("post", "/telegram/reply", reserveReply);
 route("get", "/documents", listDocuments);
 route("post", "/documents", uploadDocument);
 route("get", "/documents/:id", downloadDocument);

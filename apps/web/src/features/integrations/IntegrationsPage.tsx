@@ -1,9 +1,10 @@
+import { Inbox } from "./Inbox";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { CalendarDays, Copy, Smartphone, Plug } from "lucide-react";
+import { CalendarDays, Copy, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
+
 import { Button } from "@/components/ui/Button";
 
 export function IntegrationsPage() {
@@ -101,19 +102,7 @@ export function IntegrationsPage() {
               Taqvimga o‘tish
             </Link>
           </Card>
-          <Card className="space-y-3 text-sm">
-            <CardHeader>
-              <CardTitle>
-                <Plug size={18} className="mr-2 inline" />
-                Telegram va GitHub
-              </CardTitle>
-              <Badge>Ulanmagan</Badge>
-            </CardHeader>
-            <p className="text-text-secondary">
-              Agent tashqi hisobga kirmaydi. Xabarlarni o‘qish yoki yuborish
-              yoqilmagan.
-            </p>
-          </Card>
+          <Inbox />
         </div>
       </div>
     </section>
