@@ -1,0 +1,10 @@
+{
+  "name": "uz-voice-reader",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "onnxruntime-web": "1.22.0",
+    "esbuild": "0.25.12"
+  }
+}
