@@ -6,7 +6,9 @@ Private personal planner with a React web app, accounting, a local Uzbek command
 
 ## Start with Docker Compose
 
-Copy .env.example to .env. Generate two independent values with the following command, one each for POSTGRES_PASSWORD and JWT_SECRET.
+With Docker Compose running and Node.js 24.2 or later, run `node start-local.mjs` from the project root. It creates an owner-only .env on first use where POSIX permissions apply, preserves existing configuration, builds the services and checks both API readiness and the web app. Back up the database and .env before upgrading an existing installation. Keep both private.
+
+For manual setup on a new instance, copy .env.example to .env. Generate two independent values with the following command, one each for POSTGRES_PASSWORD and JWT_SECRET.
 
     node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
@@ -37,6 +39,7 @@ Use a separate empty migrated test database, set DATABASE_URL to its URL and set
     npm run build
     npm run spec
     npm run typecheck --prefix apps/web
+    node --test tests/local-start.test.mjs
     npm test --prefix apps/web
     npm run build --prefix apps/web
 

@@ -2,14 +2,19 @@
 
 ## Kompyuterda birinchi ishga tushirish
 
-1. GitHub’dan `integration/nexora-mobile` branchini oling. Docker Desktop va Node.js 24 o‘rnatilgan kompyuterda loyiha papkasini oching.
-2. Faqat yangi o‘rnatishda `.env.example` nusxasini loyiha ildizida `.env` nomi bilan yarating. Mavjud sozlamalarni saqlang. `POSTGRES_PASSWORD` va `JWT_SECRET` uchun quyidagi buyruqni ikki marta ishga tushirib, ikki xil qiymat kiriting. Bu qiymatlarni chatga yubormang yoki GitHub’ga qo‘ymang.
+[NEXORA ZIP faylini](https://github.com/polvonovmuhammadyoqub-code/traction/archive/refs/heads/integration/nexora-mobile.zip) yuklab olib, alohida papkaga oching. Yoki GitHub’dan `integration/nexora-mobile` branchini oling. Docker Desktop va Node.js 24.2 yoki yangiroq versiyasini o‘rnating. Docker Desktop’ni ishga tushiring.
 
-       node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+Loyiha ildizida PowerShell yoki terminalni oching va quyidagi buyruqni bajaring.
 
-3. Loyiha ildizida `docker compose up -d --build` buyrug‘ini bajaring. Baza migratsiyalari avtomatik qo‘llanadi. Mavjud bazani yangilashdan oldin zaxira nusxasini oling.
-4. Shu kompyuterning o‘zida [NEXORA](http://127.0.0.1:3000/) ni oching. Avval egasi ro‘yxatdan o‘tsin. Shaxsiy rejimda keyingi ro‘yxatdan o‘tishlar yopiladi. Vaqt mintaqasini sozlamalarda tekshiring.
-5. [Tayyorlik manzili](http://127.0.0.1:3000/api/v1/ready) `ready` javobini qaytarishi kerak. `docker compose stop` ilovani to‘xtatadi va bazani saqlab qoladi.
+    node start-local.mjs
+
+Birinchi ishga tushishda fayl yoki tizim sozlamalari yo‘q bo‘lsa, dastur ikkita alohida tasodifiy maxfiy qiymat bilan mahalliy `.env` faylini yaratadi. Mavjud `.env` o‘zgarmaydi. Bu faylni shaxsiy saqlang, chatga yubormang va GitHub’ga qo‘ymang.
+
+Dastur Docker Compose orqali ilovani yig‘adi, bazani ishga tushiradi va API hamda veb-sahifani tekshiradi. Birinchi ishga tushirishda internet va diskda bo‘sh joy kerak.
+
+1. “NEXORA tayyor” yozuvi chiqqanda shu kompyuterda [NEXORA](http://127.0.0.1:3000/) ni oching. Avval egasi ro‘yxatdan o‘tsin. Shaxsiy rejimda keyingi ro‘yxatdan o‘tishlar yopiladi. Vaqt mintaqasini sozlamalarda tekshiring.
+2. Mavjud bazani yangilashdan oldin zaxira nusxasini oling. Boshqa kompyuterda yangi o‘rnatish avvalgi shaxsiy yozuvlarni o‘zi ko‘chirmaydi.
+3. To‘xtatish uchun `docker compose stop`, qayta ishga tushirish uchun `node start-local.mjs` buyrug‘ini ishlating. Agar `.env` oldin bo‘sh yaratilgan bo‘lsa, [qo‘lda sozlash](../README.md#start-with-docker-compose) bo‘limidagi ikki qiymatni to‘ldiring. Mavjud baza uchun avvalgi parol kerak.
 
 ## Telefon orqali kirish
 
