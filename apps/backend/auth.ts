@@ -33,6 +33,9 @@ async function issue(
   };
 }
 auth.post("/auth/register", limiter(5), async (req, res) => {
+  const policy = process.env.REGISTRATION_MODE ??
+    (process.env.NODE_ENV === "production" ? "closed" : "local");
+  check(policy === "local", 403, "Registration closed");
   const { email, password, name } = register.parse(req.body);
   const passwordHash = await bcrypt.hash(password, 12);
   const data = await db.$transaction(async (t) => {

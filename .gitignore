@@ -9,3 +9,8 @@ dist/
 .pg*/
 *.log
 coverage/
+
+backups/
+*.dump
+*.gpg
+*.partial
