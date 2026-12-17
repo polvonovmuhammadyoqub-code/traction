@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node reader/models.mjs
+      - run: cd reader && npm install --ignore-scripts --no-audit --no-fund onnxruntime-web@1.22.0 && node models.mjs
