@@ -90,9 +90,9 @@ export const agents: Agent[] = [
   {
     id: "traction",
     name: "Traction",
-    role: "Shaxsiy yordamchi",
+    role: "Startaplar va kod tahlili",
     skill:
-      "Knows the owner's plans, spending, goals and customers. Send exactly one of: 'Bugungi rejam', 'Ertangi rejam', 'Vazifalarim', 'Maqsadlarim', 'Mijozlarim', 'Loyihalarim', 'Kunlik hisobot', 'Haftalik hisobot', 'Oylik hisobot', 'Vazifa: <title>', 'Qayd: <text>', 'Ertaga soat 15:00 da <title>'. It cannot read or send Telegram or Instagram messages yet.",
+      "Manages the owner's startups and analyses code. Reads the project's files and git history but cannot change them, and suggests code for others to apply. Also knows plans, tasks, goals, customers and spending, and can propose a new task or event. It cannot read or send Telegram or Instagram messages yet.",
     color: "#f2b134",
   },
 ];

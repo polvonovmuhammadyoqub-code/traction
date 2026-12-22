@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, test } from "node:test";
+import { analyse, tools } from "../analyst.mjs";
 import { agents } from "../packages/shared/agents.ts";
 import {
   connect,
@@ -127,7 +135,7 @@ test("signs in, refreshes once, reports results and stops cancelled work", async
     );
     await work({
       api,
-      get,
+      get: () => "",
       connected: agents.map((a) => a.id),
       workspace: folder,
       signal: control.signal,
@@ -145,4 +153,80 @@ test("signs in, refreshes once, reports results and stops cancelled work", async
     seen.claims.some((c) => c.busy.includes("b") && !c.idle.includes("claude")),
   );
   assert.deepEqual(seen.claims.at(-1).busy, []);
+});
+test("Traction reads tracked code but never secrets or files outside", async () => {
+  const project = mkdtempSync(join(tmpdir(), "traction-"));
+  after(() => rmSync(project, { recursive: true }));
+  const git = (...args) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args],
+      { cwd: project },
+    );
+  git("init", "-q");
+  writeFileSync(join(project, "app.js"), "const total = 1;\n");
+  writeFileSync(join(project, ".env"), "KEY=topsecret\n");
+  writeFileSync(join(project, "server.key"), "topsecret\n");
+  symlinkSync(join(folder, ".env"), join(project, "link.txt"));
+  git("add", "-f", ".");
+  git("commit", "-qm", "First");
+  writeFileSync(join(project, "app.js"), "const total = 2;\n");
+  const signal = new AbortController().signal;
+  const handlers = tools(project, {
+    api: async () => [],
+    command: async (c) => c,
+    signal,
+  });
+  assert.equal(
+    await handlers.read_file({ path: "app.js" }),
+    "1\tconst total = 2;\n2\t",
+  );
+  for (const path of [".env", "server.key", "link.txt", "../x"])
+    await assert.rejects(handlers.read_file({ path }));
+  assert.match(await handlers.search_code({ query: "total" }), /app\.js:1/);
+  assert.match(await handlers.uncommitted_changes(), /\+const total = 2/);
+  const hash = git("rev-parse", "HEAD").toString().trim();
+  await assert.rejects(handlers.show_commit({ hash: "--output=x" }));
+  for (const output of [
+    await handlers.show_commit({ hash }),
+    await handlers.search_code({ query: "topsecret" }),
+  ])
+    assert.doesNotMatch(output, /topsecret/);
+  assert.match(await handlers.recent_commits({ days: 1 }), /First/);
+
+  const sent = [];
+  const replies = [
+    {
+      role: "assistant",
+      tool_calls: [
+        {
+          id: "1",
+          extra_content: { google: { thought_signature: "s" } },
+          function: { name: "read_file", arguments: '{"path":"app.js"}' },
+        },
+      ],
+    },
+    {
+      role: "assistant",
+      tool_calls: [
+        { id: "2", function: { name: "constructor", arguments: "{}" } },
+      ],
+    },
+    { role: "assistant", content: "app.js:1 tekshirildi" },
+  ];
+  const result = await analyse("Kodni tekshir", {
+    handlers,
+    complete: async (body) => (
+      sent.push(structuredClone(body)),
+      replies.shift()
+    ),
+  });
+  assert.equal(result, "app.js:1 tekshirildi");
+  assert.match(sent[1].messages.at(-1).content, /total = 2/);
+  assert.equal(
+    sent[1].messages.at(-2).tool_calls[0].extra_content.google
+      .thought_signature,
+    "s",
+  );
+  assert.match(sent[2].messages.at(-1).content, /Unknown tool/);
 });

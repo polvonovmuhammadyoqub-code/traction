@@ -24,7 +24,7 @@ const runners = new Map<
   string,
   { runner: string; seen: number; agents: string[] }
 >();
-function online(userId: string) {
+export function online(userId: string) {
   const entry = runners.get(userId);
   return entry && Date.now() - entry.seen < leaseMs ? entry : undefined;
 }
@@ -76,6 +76,15 @@ const children = (t: Tx, userId: string, rootId: string) =>
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
 
+/** What the director reads: the task it was asked about, then its own delegated work. */
+async function context(t: Tx, userId: string, root: RecordItem) {
+  const { aboutId } = read(root);
+  const about = aboutId
+    ? await t.recordItem.findMany({ where: { userId, kind, id: aboutId } })
+    : [];
+  return [...about, ...(await children(t, userId, root.id))];
+}
+
 /** Hands the results back to the director once every delegated task has ended. */
 async function settle(t: Tx, userId: string, rootId?: string) {
   if (!rootId) return;
@@ -108,8 +117,22 @@ export async function officeView(t: Tx, userId: string) {
 }
 
 export async function officeCreate(t: Tx, userId: string, req: Request) {
-  const { text, agent } = officeSend.parse(req.body);
-  const row = await create(t, userId, { text, agent, status: "queued" });
+  const { text, agent, aboutId } = officeSend.parse(req.body);
+  if (aboutId)
+    check(
+      agent === "director" &&
+        (await t.recordItem.findFirst({
+          where: { userId, kind, id: aboutId },
+        })),
+      404,
+      "Missing record",
+    );
+  const row = await create(t, userId, {
+    text,
+    agent,
+    aboutId,
+    status: "queued",
+  });
   await audit(t, userId, "office.create", row.id);
   return row;
 }
@@ -178,7 +201,7 @@ export async function officeNext(t: Tx, userId: string, req: Request) {
       lastRound: task.round >= maxRounds,
       steps:
         task.agent === "director"
-          ? (await children(t, userId, row.id)).map((r) => {
+          ? (await context(t, userId, row)).map((r) => {
               const { agent, text, status, result } = read(r);
               return { agent, text, status, result };
             })

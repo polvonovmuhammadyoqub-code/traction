@@ -323,6 +323,25 @@ export default function OfficePage() {
                     {agentById.get(root.agent)?.name}
                   </span>
                   <span className="flex items-center gap-2">
+                    {root.agent !== "director" && root.status === "done" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={write.isPending || demo}
+                        onClick={() =>
+                          write.mutate(() =>
+                            post("", {
+                              agent: "director",
+                              aboutId: root.id,
+                              text: `${agentById.get(root.agent)?.name} natijasini ko‘rib chiq va kerakli ishlarni tashkil qil.`,
+                            }),
+                          )
+                        }
+                      >
+                        <Send size={14} />
+                        Direktorga yuborish
+                      </Button>
+                    )}
                     <Status task={root} />
                     {stop(root)}
                   </span>

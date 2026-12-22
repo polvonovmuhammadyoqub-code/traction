@@ -204,7 +204,7 @@ export const refresh = obj({
 });
 export const message = obj({ text: safe });
 export const kinds = Object.keys(schemas) as Kind[];
-export const readable = [...kinds, "notifications", "chat"];
+export const readable = [...kinds, "notifications", "chat", "dailyReports"];
 export type Tokens = {
   sessionId: string;
   accessToken: string;
@@ -291,6 +291,8 @@ export const officeStatus = z.enum([
 export const officeSend = obj({
   text: officeText,
   agent: agentId.default("director"),
+  /** An earlier task whose result the agent should read. */
+  aboutId: id.optional(),
 });
 export const officeClaim = obj({
   runner: id,
@@ -312,6 +314,8 @@ export const officeTask = obj({
   status: officeStatus,
   round: z.int().default(1),
   rootId: id.optional(),
+  aboutId: id.optional(),
+  daily: date.optional(),
   result: z.string().optional(),
 });
 export type OfficeTask = z.output<typeof officeTask> & {
@@ -322,3 +326,32 @@ export type OfficeTask = z.output<typeof officeTask> & {
   cut?: boolean;
 };
 export type Office = { runner: boolean; agents: string[]; tasks: OfficeTask[] };
+
+// The server posts to these addresses, so only the browsers' own push services are accepted.
+const pushHosts =
+  /^(?:fcm\.googleapis\.com|(?:[a-z0-9-]+\.)*(?:push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com))$/;
+export const pushSubscription = z.object({
+  endpoint: z
+    .url()
+    .max(1000)
+    .refine((v) => {
+      const { protocol, hostname, port } = new URL(v);
+      return protocol === "https:" && !port && pushHosts.test(hostname);
+    }),
+  keys: z.object({
+    p256dh: z.string().regex(/^[\w-]{80,100}$/),
+    auth: z.string().regex(/^[\w-]{16,32}$/),
+  }),
+});
+export type DailyReport = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  data: {
+    date: string;
+    text: string;
+    source: "gemini" | "local";
+    codeReviewed: boolean;
+    scheduled: boolean;
+  };
+};

@@ -10,6 +10,7 @@ import {
   profile,
   message,
   officeSend,
+  pushSubscription,
   officeClaim,
   officeResult,
   schemas,
@@ -188,6 +189,12 @@ add("documents/{id}", "delete");
 add("agent", "post", message);
 add("agent/{id}/confirm", "post");
 add("agent/{id}/undo", "post", z.strictObject({ recordId: id }));
+add("startups");
+add("daily-report", "post");
+add("push");
+add("push", "post", pushSubscription);
+add("push/remove", "post", pushSubscription.pick({ endpoint: true }));
+add("push/test", "post");
 add("office");
 add("office", "post", officeSend);
 add("office/claim", "post", officeClaim);

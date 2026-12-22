@@ -69,6 +69,7 @@ export default defineConfig({
         // Never cache sensitive API endpoints, financial records, documents, or private conversations
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
+        importScripts: ["/push.js"],
       },
     }),
   ],

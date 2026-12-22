@@ -8,6 +8,7 @@ import { createInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
+import { analyse, tools } from "./analyst.mjs";
 import { agents } from "./packages/shared/agents.ts";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -83,7 +84,7 @@ async function antigravity(prompt, options) {
   return out.trim();
 }
 
-async function chat(agent, prompt, get, signal) {
+async function complete(agent, body, get, signal) {
   const response = await fetch(agent.api.url, {
     method: "POST",
     headers: {
@@ -92,6 +93,21 @@ async function chat(agent, prompt, get, signal) {
     },
     body: JSON.stringify({
       model: get(agent.api.modelKey) || agent.api.model,
+      ...body,
+    }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(apiTimeout)]),
+  });
+  if (!response.ok)
+    throw Error(
+      `${agent.name}: HTTP ${response.status}. ${(await response.text()).slice(0, 300)}`,
+    );
+  return (await response.json()).choices?.[0]?.message ?? {};
+}
+
+async function chat(agent, prompt, get, signal) {
+  const { content } = await complete(
+    agent,
+    {
       messages: [
         {
           role: "system",
@@ -100,16 +116,12 @@ async function chat(agent, prompt, get, signal) {
         },
         { role: "user", content: prompt },
       ],
-    }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(apiTimeout)]),
-  });
-  if (!response.ok)
-    throw Error(
-      `${agent.name}: HTTP ${response.status}. ${(await response.text()).slice(0, 300)}`,
-    );
-  const text = (await response.json()).choices?.[0]?.message?.content;
-  if (!text) throw Error(agent.name + " bo‘sh javob qaytardi.");
-  return text.replace(/^\s*<think>[\s\S]*?<\/think>/, "").trim();
+    },
+    get,
+    signal,
+  );
+  if (!content) throw Error(agent.name + " bo‘sh javob qaytardi.");
+  return content.replace(/^\s*<think>[\s\S]*?<\/think>/, "").trim();
 }
 
 export function directorPrompt(task, connected) {
@@ -209,8 +221,18 @@ export async function perform(
         { cwd: tmpdir(), signal },
       ),
     );
-  if (task.agent === "traction")
-    return { result: await traction(task.text, api) };
+  if (task.agent === "traction") {
+    const gemini = byId.get("gemini");
+    const command = (text) => traction(text, api);
+    // Without a Gemini key the fixed commands still work.
+    if (!get(gemini.api.key)) return { result: await command(task.text) };
+    return {
+      result: await analyse(task.text, {
+        complete: (body) => complete(gemini, body, get, signal),
+        handlers: tools(workspace, { api, command, signal }),
+      }),
+    };
+  }
   if (agent.api) return { result: await chat(agent, task.text, get, signal) };
   const prompt =
     "Do this task in the current folder. Finish with a short summary of what you changed, in the language of the task.\n\n" +
@@ -231,7 +253,7 @@ export async function connect(origin, email, password) {
   let refreshing;
   const send = (path, body, headers = {}) =>
     fetch(origin + "/api/v1" + path, {
-      method: "POST",
+      method: body === undefined ? "GET" : "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
