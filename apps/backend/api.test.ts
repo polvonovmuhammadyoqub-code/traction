@@ -5,6 +5,8 @@ import request from "supertest";
 import { app } from "./app";
 import { db } from "./domain";
 import { tick } from "./automation";
+import { daily } from "./daily";
+import { DateTime } from "luxon";
 const base = "/api/v1/",
   api = request(app);
 const email = randomUUID() + "@example.invalid",
@@ -68,6 +70,117 @@ it("scopes records to owner", async () => {
   } finally {
     await db.user.delete({ where: { id: other.id } });
   }
+});
+it("lets the director delegate office work and review the results", async () => {
+  const runner = randomUUID();
+  const agents = ["director", "claude", "antigravity", "gemini"];
+  const claim = async (busy: string[] = [], idle = agents) =>
+    (await post("office/claim", { runner, agents, idle, busy }).expect(200)).body
+      .data;
+  const view = async () => (await get("office").expect(200)).body.data;
+  const find = async (key: string) =>
+    (await view()).tasks.find((i: { id: string }) => i.id === key);
+  expect(await view()).toEqual({ runner: false, agents: [], tasks: [] });
+
+  const root = (await post("office", { text: "Sahifani yangila" }).expect(200))
+    .body.data.id;
+  const first = (await claim()).tasks;
+  expect(first).toMatchObject([
+    { id: root, agent: "director", round: 1, lastRound: false, steps: [] },
+  ]);
+  // A second runner cannot take over a live office.
+  await post("office/claim", {
+    runner: randomUUID(),
+    agents,
+    idle: agents,
+    busy: [],
+  }).expect(409);
+  await post("office/" + root + "/result", {
+    ok: true,
+    result: "Bo‘ldim",
+    tasks: [
+      { agent: "gemini", text: "Matn yoz" },
+      { agent: "antigravity", text: "Dizayn qil" },
+      { agent: "claude", text: "API qil" },
+      { agent: "deepseek", text: "Tekshir" },
+    ],
+  }).expect(200);
+  expect((await find(root)).status).toBe("delegated");
+  const steps = (await view()).tasks.filter(
+    (i: { rootId?: string }) => i.rootId === root,
+  );
+  const step = (agent: string) =>
+    steps.find((i: { agent: string }) => i.agent === agent);
+  // File changes wait for the owner. Agents that are not connected fail at once.
+  expect(step("antigravity").status).toBe("waiting");
+  expect(step("claude").status).toBe("waiting");
+  expect(step("deepseek").status).toBe("failed");
+  expect((await claim()).tasks).toMatchObject([{ agent: "gemini" }]);
+  await post("office/" + step("gemini").id + "/result", {
+    ok: true,
+    result: "x".repeat(5000),
+  }).expect(200);
+  expect(await find(step("gemini").id)).toMatchObject({
+    status: "done",
+    cut: true,
+  });
+  await post("office/" + step("claude").id + "/approve", {}).expect(200);
+  await post("office/" + step("antigravity").id + "/approve", {}).expect(200);
+  // Only one agent edits the folder at a time.
+  const editing = (await claim()).tasks;
+  expect(editing).toHaveLength(1);
+  const other = steps.find(
+    (i: { id: string; agent: string }) =>
+      ["claude", "antigravity"].includes(i.agent) && i.id !== editing[0].id,
+  );
+  expect((await claim([editing[0].id])).tasks).toEqual([]);
+  await post("office/" + other.id + "/cancel", {}).expect(200);
+  // The runner restarted and no longer knows about the task.
+  const again = (await claim()).tasks;
+  expect((await find(editing[0].id)).status).toBe("failed");
+  expect(again).toMatchObject([{ id: root, round: 2 }]);
+  expect(again[0].steps).toHaveLength(4);
+  await post("office/" + root + "/result", {
+    ok: true,
+    result: "Tayyor",
+  }).expect(200);
+  expect(await find(root)).toMatchObject({ status: "done", result: "Tayyor" });
+  await post("office/" + root + "/result", { ok: true, result: "" }).expect(409);
+  const about = (
+    await post("office", { text: "Ko‘rib chiq", aboutId: step("gemini").id })
+  ).body.data.id;
+  expect((await claim()).tasks).toMatchObject([
+    { id: about, steps: [{ agent: "gemini", result: "x".repeat(5000) }] },
+  ]);
+  await post("office/" + about + "/cancel", {}).expect(200);
+});
+it("keeps office work private to its owner", async () => {
+  const other = await db.user.create({
+    data: {
+      name: "Other",
+      email: randomUUID() + "@example.invalid",
+      passwordHash: "disabled",
+    },
+  });
+  try {
+    const foreign = await db.recordItem.create({
+      data: {
+        kind: "office",
+        userId: other.id,
+        data: { agent: "gemini", text: "Other", status: "waiting", round: 1 },
+      },
+    });
+    for (const action of ["approve", "cancel"])
+      await post("office/" + foreign.id + "/" + action, {}).expect(404);
+    await post("office/" + foreign.id + "/result", {
+      ok: true,
+      result: "",
+    }).expect(404);
+  } finally {
+    await db.user.delete({ where: { id: other.id } });
+  }
+  await post("office", { text: "Salom", agent: "unknown" }).expect(400);
+  expect((await get("records/office")).status).toBe(404);
 });
 it("reports exact amounts, filters and rolls back invalid CSV", async () => {
   const accountId = (
@@ -137,6 +250,80 @@ it("merges overlaps and processes one reminder once", async () => {
   await tick(new Date(start));
   await tick(new Date(end));
   expect((await get("records/notifications")).body.data).toHaveLength(1);
+});
+it("writes one scheduled report each evening and catches up", async () => {
+  await db.recordItem.deleteMany({
+    where: { kind: { in: ["dailyReports", "notifications"] } },
+  });
+  const reports = async () => (await get("records/dailyReports")).body.data;
+  const base = DateTime.now().setZone("Asia/Tashkent").plus({ days: 3 });
+  const at = (hour: number, minute = 0) =>
+    base.startOf("day").set({ hour, minute }).toJSDate();
+  await post("daily-report", {}).expect(200);
+  expect(await reports()).toHaveLength(1);
+  expect((await reports())[0].data).toMatchObject({
+    scheduled: false,
+    source: "local",
+  });
+  // 19:59 only catches up on the evening before.
+  await daily(at(19, 59));
+  await daily(at(19, 59));
+  expect(await reports()).toHaveLength(2);
+  await daily(at(20));
+  await Promise.all([daily(at(20, 1)), daily(at(20, 1))]);
+  const dates = (await reports())
+    .filter((r: { data: { scheduled: boolean } }) => r.data.scheduled)
+    .map((r: { data: { date: string } }) => r.data.date);
+  expect(dates.sort()).toEqual([
+    base.minus({ days: 1 }).toISODate(),
+    base.toISODate(),
+  ]);
+  const notices = (await get("records/notifications")).body.data;
+  expect(notices).toHaveLength(2);
+  expect(notices[0].data.title).toBe("Kunlik hisobot tayyor");
+  await db.recordItem.deleteMany({
+    where: { kind: { in: ["dailyReports", "notifications"] } },
+  });
+});
+it("accepts push subscriptions from browser services only", async () => {
+  const keys = { p256dh: "a".repeat(87), auth: "b".repeat(22) };
+  for (const endpoint of [
+    "https://example.com/x",
+    "http://fcm.googleapis.com/x",
+    "https://127.0.0.1/x",
+    "https://push.apple.com.example.com/x",
+  ])
+    await post("push", { endpoint, keys }).expect(400);
+  const endpoint = "https://web.push.apple.com/abc";
+  await post("push", { endpoint, keys }).expect(200);
+  await post("push", { endpoint, keys }).expect(200);
+  const view = (await get("push").expect(200)).body.data;
+  expect(view.devices).toBe(1);
+  expect(Buffer.from(view.key, "base64url")).toHaveLength(65);
+  await post("push/remove", { endpoint }).expect(200);
+  expect((await get("push")).body.data.devices).toBe(0);
+});
+it("summarises startups for the Traction agent", async () => {
+  const projectId = (
+    await post("records/projects", { title: "Startap" }).expect(200)
+  ).body.data.id;
+  for (const deadline of [undefined, "2025-01-01T00:00:00Z"])
+    await post("records/tasks", { title: "Ish", projectId, deadline }).expect(
+      200,
+    );
+  await post("records/customers", {
+    title: "Mijoz",
+    projectId,
+    stage: "Lead",
+  }).expect(200);
+  const list = (await get("startups").expect(200)).body.data;
+  expect(
+    list.find((s: { title: string }) => s.title === "Startap"),
+  ).toMatchObject({
+    openTasks: 2,
+    overdueTasks: ["Ish"],
+    customers: { Lead: 1 },
+  });
 });
 it("revokes a rotated family on replay", async () => {
   const r = await post("auth/refresh", { refreshToken: token }).expect(200);

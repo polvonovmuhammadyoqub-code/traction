@@ -1,5 +1,6 @@
 import { app } from "./app";
 import { tick } from "./automation";
+import { daily } from "./daily";
 import { db } from "./domain";
 import { ensureOwner } from "./owner";
 
@@ -12,7 +13,10 @@ async function start() {
     () => console.log("NEXORA listening"),
   );
   const timer = setInterval(
-    () => tick().catch(() => console.error("Automation failed")),
+    () => {
+      tick().catch(() => console.error("Automation failed"));
+      daily().catch(() => console.error("Daily report failed"));
+    },
     60000,
   );
   for (const signal of ["SIGINT", "SIGTERM"])

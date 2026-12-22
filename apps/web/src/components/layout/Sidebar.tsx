@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
   Sparkles,
+  Building2,
+  Newspaper,
   CheckSquare,
   Calendar,
   Target,
@@ -45,6 +47,8 @@ export const NAV_SECTIONS: { titleKey: string; items: NavItem[] }[] = [
     items: [
       { to: "/", labelKey: "nav.overview", icon: LayoutDashboard },
       { to: "/assistant", labelKey: "nav.assistant", icon: Sparkles },
+      { to: "/office", labelKey: "nav.office", icon: Building2 },
+      { to: "/reports", labelKey: "nav.reports", icon: Newspaper },
       { to: "/tasks", labelKey: "nav.tasks", icon: CheckSquare },
       { to: "/calendar", labelKey: "nav.calendar", icon: Calendar },
       { to: "/traction", labelKey: "nav.traction", icon: Target },

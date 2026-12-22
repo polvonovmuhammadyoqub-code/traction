@@ -1,5 +1,6 @@
 ﻿import { healthItem } from "./health";
 import { z } from "zod";
+import { agents } from "./agents";
 export const id = z.uuid(),
   date = z.iso.date(),
   instant = z.iso.datetime(),
@@ -203,7 +204,7 @@ export const refresh = obj({
 });
 export const message = obj({ text: safe });
 export const kinds = Object.keys(schemas) as Kind[];
-export const readable = [...kinds, "notifications", "chat"];
+export const readable = [...kinds, "notifications", "chat", "dailyReports"];
 export type Tokens = {
   sessionId: string;
   accessToken: string;
@@ -274,3 +275,83 @@ export const fileInfo = fileMeta.extend({
   updatedAt: instant,
 });
 export type FileInfo = z.output<typeof fileInfo>;
+
+const agentId = z.enum(agents.map((a) => a.id) as [string, ...string[]]);
+// Requests to agents may talk about passwords or PINs as features, so this is looser than safe.
+const officeText = z.string().trim().min(1).max(4000);
+export const officeStatus = z.enum([
+  "waiting",
+  "queued",
+  "running",
+  "delegated",
+  "done",
+  "failed",
+  "cancelled",
+]);
+export const officeSend = obj({
+  text: officeText,
+  agent: agentId.default("director"),
+  /** An earlier task whose result the agent should read. */
+  aboutId: id.optional(),
+});
+export const officeClaim = obj({
+  runner: id,
+  agents: z.array(agentId).max(agents.length),
+  idle: z.array(agentId).max(agents.length),
+  busy: z.array(id).max(agents.length),
+});
+export const officeResult = obj({
+  ok: z.boolean(),
+  result: z.string().max(20000),
+  tasks: z
+    .array(obj({ agent: agentId.exclude(["director"]), text: officeText }))
+    .max(6)
+    .default([]),
+});
+export const officeTask = obj({
+  agent: agentId,
+  text: officeText,
+  status: officeStatus,
+  round: z.int().default(1),
+  rootId: id.optional(),
+  aboutId: id.optional(),
+  daily: date.optional(),
+  result: z.string().optional(),
+});
+export type OfficeTask = z.output<typeof officeTask> & {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  /** The result was shortened. GET /records/office/{id} has all of it. */
+  cut?: boolean;
+};
+export type Office = { runner: boolean; agents: string[]; tasks: OfficeTask[] };
+
+// The server posts to these addresses, so only the browsers' own push services are accepted.
+const pushHosts =
+  /^(?:fcm\.googleapis\.com|(?:[a-z0-9-]+\.)*(?:push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com))$/;
+export const pushSubscription = z.object({
+  endpoint: z
+    .url()
+    .max(1000)
+    .refine((v) => {
+      const { protocol, hostname, port } = new URL(v);
+      return protocol === "https:" && !port && pushHosts.test(hostname);
+    }),
+  keys: z.object({
+    p256dh: z.string().regex(/^[\w-]{80,100}$/),
+    auth: z.string().regex(/^[\w-]{16,32}$/),
+  }),
+});
+export type DailyReport = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  data: {
+    date: string;
+    text: string;
+    source: "gemini" | "local";
+    codeReviewed: boolean;
+    scheduled: boolean;
+  };
+};

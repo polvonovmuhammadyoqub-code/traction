@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 const ROUTE_LABELS: Record<string, string> = {
   "/": "nav.overview",
   "/assistant": "nav.assistant",
+  "/office": "nav.office",
+  "/reports": "nav.reports",
   "/tasks": "nav.tasks",
   "/calendar": "nav.calendar",
   "/traction": "nav.traction",

@@ -5,6 +5,14 @@ import {
   deleteDocument,
   downloadDocument,
 } from "./documents";
+import {
+  officeView,
+  officeCreate,
+  officeApprove,
+  officeCancel,
+  officeNext,
+  officeFinish,
+} from "./office";
 import { uzbekWithGemini } from "./uzbek";
 import express, { ErrorRequestHandler, Request } from "express";
 import helmet from "helmet";
@@ -28,6 +36,9 @@ import {
   kinds,
 } from "../../packages/shared";
 import { auth, limiter } from "./auth";
+import { makeReport } from "./daily";
+import { notify, pushAdd, pushRemove, pushView } from "./push";
+import { startups } from "./startups";
 import {
   db,
   Tx,
@@ -144,6 +155,31 @@ route("post", "/documents", uploadDocument);
 route("get", "/documents/:id", downloadDocument);
 route("put", "/documents/:id", editDocument);
 route("delete", "/documents/:id", deleteDocument);
+route("get", "/office", officeView);
+route("post", "/office", officeCreate);
+route("post", "/office/claim", officeNext);
+route("post", "/office/:id/approve", officeApprove);
+route("post", "/office/:id/cancel", officeCancel);
+route("post", "/office/:id/result", officeFinish);
+route("get", "/startups", async (t, u) =>
+  startups(await rows(t, u), await localDay(t, u, undefined)),
+);
+route("get", "/push", pushView);
+route("post", "/push", pushAdd);
+route("post", "/push/remove", pushRemove);
+// These two wait for outside services, so they must not hold the user lock.
+api.post("/push/test", limiter(6), async (_, res) => {
+  const sent = await notify(res.locals.uid, {
+    title: "NEXORA",
+    body: "Bildirishnomalar ishlayapti. Hisobot har kuni 20:00 da keladi.",
+    url: "/reports",
+  });
+  res.json({ data: { sent } });
+});
+api.post("/daily-report", limiter(6), async (_, res) => {
+  const u: string = res.locals.uid;
+  res.json({ data: await makeReport(u, await localDay(db, u, undefined), false) });
+});
 route("get", "/me", (t, id) =>
   t.user.findUniqueOrThrow({ where: { id }, select: publicUser }),
 );
