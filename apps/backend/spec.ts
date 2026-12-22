@@ -9,6 +9,9 @@ import {
   refresh,
   profile,
   message,
+  officeSend,
+  officeClaim,
+  officeResult,
   schemas,
   readable,
   Kind,
@@ -185,6 +188,12 @@ add("documents/{id}", "delete");
 add("agent", "post", message);
 add("agent/{id}/confirm", "post");
 add("agent/{id}/undo", "post", z.strictObject({ recordId: id }));
+add("office");
+add("office", "post", officeSend);
+add("office/claim", "post", officeClaim);
+add("office/{id}/approve", "post");
+add("office/{id}/cancel", "post");
+add("office/{id}/result", "post", officeResult);
 for (const kind of readable) {
   const path = "records/" + kind;
   add(path, "get", undefined, {

@@ -69,6 +69,110 @@ it("scopes records to owner", async () => {
     await db.user.delete({ where: { id: other.id } });
   }
 });
+it("lets the director delegate office work and review the results", async () => {
+  const runner = randomUUID();
+  const agents = ["director", "claude", "antigravity", "gemini"];
+  const claim = async (busy: string[] = [], idle = agents) =>
+    (await post("office/claim", { runner, agents, idle, busy }).expect(200)).body
+      .data;
+  const view = async () => (await get("office").expect(200)).body.data;
+  const find = async (key: string) =>
+    (await view()).tasks.find((i: { id: string }) => i.id === key);
+  expect(await view()).toEqual({ runner: false, agents: [], tasks: [] });
+
+  const root = (await post("office", { text: "Sahifani yangila" }).expect(200))
+    .body.data.id;
+  const first = (await claim()).tasks;
+  expect(first).toMatchObject([
+    { id: root, agent: "director", round: 1, lastRound: false, steps: [] },
+  ]);
+  // A second runner cannot take over a live office.
+  await post("office/claim", {
+    runner: randomUUID(),
+    agents,
+    idle: agents,
+    busy: [],
+  }).expect(409);
+  await post("office/" + root + "/result", {
+    ok: true,
+    result: "Bo‘ldim",
+    tasks: [
+      { agent: "gemini", text: "Matn yoz" },
+      { agent: "antigravity", text: "Dizayn qil" },
+      { agent: "claude", text: "API qil" },
+      { agent: "deepseek", text: "Tekshir" },
+    ],
+  }).expect(200);
+  expect((await find(root)).status).toBe("delegated");
+  const steps = (await view()).tasks.filter(
+    (i: { rootId?: string }) => i.rootId === root,
+  );
+  const step = (agent: string) =>
+    steps.find((i: { agent: string }) => i.agent === agent);
+  // File changes wait for the owner. Agents that are not connected fail at once.
+  expect(step("antigravity").status).toBe("waiting");
+  expect(step("claude").status).toBe("waiting");
+  expect(step("deepseek").status).toBe("failed");
+  expect((await claim()).tasks).toMatchObject([{ agent: "gemini" }]);
+  await post("office/" + step("gemini").id + "/result", {
+    ok: true,
+    result: "x".repeat(5000),
+  }).expect(200);
+  expect(await find(step("gemini").id)).toMatchObject({
+    status: "done",
+    cut: true,
+  });
+  await post("office/" + step("claude").id + "/approve", {}).expect(200);
+  await post("office/" + step("antigravity").id + "/approve", {}).expect(200);
+  // Only one agent edits the folder at a time.
+  const editing = (await claim()).tasks;
+  expect(editing).toHaveLength(1);
+  const other = steps.find(
+    (i: { id: string; agent: string }) =>
+      ["claude", "antigravity"].includes(i.agent) && i.id !== editing[0].id,
+  );
+  expect((await claim([editing[0].id])).tasks).toEqual([]);
+  await post("office/" + other.id + "/cancel", {}).expect(200);
+  // The runner restarted and no longer knows about the task.
+  const again = (await claim()).tasks;
+  expect((await find(editing[0].id)).status).toBe("failed");
+  expect(again).toMatchObject([{ id: root, round: 2 }]);
+  expect(again[0].steps).toHaveLength(4);
+  await post("office/" + root + "/result", {
+    ok: true,
+    result: "Tayyor",
+  }).expect(200);
+  expect(await find(root)).toMatchObject({ status: "done", result: "Tayyor" });
+  await post("office/" + root + "/result", { ok: true, result: "" }).expect(409);
+});
+it("keeps office work private to its owner", async () => {
+  const other = await db.user.create({
+    data: {
+      name: "Other",
+      email: randomUUID() + "@example.invalid",
+      passwordHash: "disabled",
+    },
+  });
+  try {
+    const foreign = await db.recordItem.create({
+      data: {
+        kind: "office",
+        userId: other.id,
+        data: { agent: "gemini", text: "Other", status: "waiting", round: 1 },
+      },
+    });
+    for (const action of ["approve", "cancel"])
+      await post("office/" + foreign.id + "/" + action, {}).expect(404);
+    await post("office/" + foreign.id + "/result", {
+      ok: true,
+      result: "",
+    }).expect(404);
+  } finally {
+    await db.user.delete({ where: { id: other.id } });
+  }
+  await post("office", { text: "Salom", agent: "unknown" }).expect(400);
+  expect((await get("records/office")).status).toBe(404);
+});
 it("reports exact amounts, filters and rolls back invalid CSV", async () => {
   const accountId = (
     await post("records/accounts", {

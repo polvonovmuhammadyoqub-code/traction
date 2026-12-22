@@ -8,7 +8,9 @@ Helmet, a CORS origin allowlist, strict input schemas, a 256 KiB limit for ordin
 
 Never submit card numbers, PINs, CVV, banking credentials or external passwords. The API rejects unknown resource fields, common credential labels and long card-like digit sequences in free text. Detection is heuristic. Unlabeled or obfuscated secrets can evade it. Use disk encryption and treat all exports and backups as sensitive. Audit events record identifiers and progress without request bodies. CSV exports escape spreadsheet formulas.
 
-The local agent only proposes writes and requires confirmation. Subscriptions create internal accounting entries only. Permission records store preferences for future integrations. No financial transfer, external AI call or third-party synchronization is implemented.
+The local agent only proposes writes and requires confirmation. Subscriptions create internal accounting entries only. Permission records store preferences for future integrations. No financial transfer or third-party synchronization is implemented. Assistant questions go to Gemini when GEMINI_API_KEY is set.
+
+The agent office sends each request to the service behind the chosen agent. Office text is not filtered for credential labels, because coding requests often mention passwords. The runner reads .env itself and does not pass database or JWT secrets to agent programs. Claude Code and Antigravity can still read files in OFFICE_WORKSPACE, including a .env stored there. File edits that the director requests wait for the owner. See [office](OFFICE.md).
 
 ## Documents and client devices
 

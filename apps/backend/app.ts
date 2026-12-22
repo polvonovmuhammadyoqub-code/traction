@@ -5,6 +5,14 @@ import {
   deleteDocument,
   downloadDocument,
 } from "./documents";
+import {
+  officeView,
+  officeCreate,
+  officeApprove,
+  officeCancel,
+  officeNext,
+  officeFinish,
+} from "./office";
 import { uzbekWithGemini } from "./uzbek";
 import express, { ErrorRequestHandler, Request } from "express";
 import helmet from "helmet";
@@ -144,6 +152,12 @@ route("post", "/documents", uploadDocument);
 route("get", "/documents/:id", downloadDocument);
 route("put", "/documents/:id", editDocument);
 route("delete", "/documents/:id", deleteDocument);
+route("get", "/office", officeView);
+route("post", "/office", officeCreate);
+route("post", "/office/claim", officeNext);
+route("post", "/office/:id/approve", officeApprove);
+route("post", "/office/:id/cancel", officeCancel);
+route("post", "/office/:id/result", officeFinish);
 route("get", "/me", (t, id) =>
   t.user.findUniqueOrThrow({ where: { id }, select: publicUser }),
 );

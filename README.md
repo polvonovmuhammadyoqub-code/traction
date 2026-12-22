@@ -4,6 +4,8 @@
 
 Private personal planner with a React web app, accounting, a local Uzbek command interpreter and scheduled reminders. Built with Node.js 24, TypeScript, Express, PostgreSQL 17, Prisma, Zod and Vitest.
 
+[Agentlar ofisi](docs/OFFICE.md)
+
 [Private launch and encrypted backups (Uzbek)](docs/PRIVATE.md)
 
 ## Start with Docker Compose

@@ -26,6 +26,7 @@ const AssistantPage = lazy(() =>
     default: m.AssistantPage,
   })),
 );
+const OfficePage = lazy(() => import("@/features/office/OfficePage"));
 const TasksPage = lazy(() =>
   import("@/features/tasks/TasksPage").then((m) => ({ default: m.TasksPage })),
 );
@@ -156,6 +157,7 @@ export function App() {
             >
               <Route index element={<DashboardPage />} />
               <Route path="assistant" element={<AssistantPage />} />
+              <Route path="office" element={<OfficePage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="traction" element={<TractionPage />} />

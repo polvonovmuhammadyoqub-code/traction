@@ -7,6 +7,7 @@
     "seed": "tsc && node dist/apps/backend/seed.js",
     "dev": "tsx apps/backend/main.ts",
     "start": "node dist/apps/backend/main.js",
+    "office": "node --no-warnings office.mjs",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir apps/backend",

@@ -35,7 +35,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - run: node --test tests/local-start.test.mjs
+      - run: node --test tests/local-start.test.mjs tests/office-runner.test.mjs
       - run: npm ci --prefix apps/web
       - run: npm test --prefix apps/web
       - run: node tests/mobile-release.mjs
